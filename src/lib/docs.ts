@@ -88,6 +88,36 @@ export async function listModules(): Promise<ModuleMeta[]> {
   }
 }
 
+/**
+ * map.json 里的 file 会参与 path.join，必须卡住形态：
+ * 拒绝绝对路径、盘符、反斜杠、`.`/`..` 段与控制字符，
+ * 避免被篡改的 map.json 变成目录穿越的入口。
+ */
+function isSafeMapFile(value: string) {
+  if (!value || value.length > 255) {
+    return false;
+  }
+  if (path.isAbsolute(value) || /^[a-zA-Z]:/.test(value) || value.includes("\\")) {
+    return false;
+  }
+  if (/[\u0000-\u001f]/.test(value)) {
+    return false;
+  }
+  return value
+    .split("/")
+    .every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/** 解析后的路径必须落在 docs 根目录内（带分隔符边界，避免 docs-evil 这类同级目录误判）。 */
+function isInsideDocsRoot(filePath: string) {
+  const normalizedRoot = path.resolve(docsRoot);
+  const normalizedTarget = path.resolve(filePath);
+  if (normalizedTarget === normalizedRoot) {
+    return false;
+  }
+  return normalizedTarget.startsWith(normalizedRoot + path.sep);
+}
+
 function normalizeMapJsonItem(item: unknown): MapJsonItem | null {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     return null;
@@ -95,7 +125,8 @@ function normalizeMapJsonItem(item: unknown): MapJsonItem | null {
 
   const record = item as Record<string, unknown>;
   const title = typeof record.title === "string" ? record.title : "";
-  const file = typeof record.file === "string" ? record.file : undefined;
+  const fileRaw = typeof record.file === "string" ? record.file : undefined;
+  const file = fileRaw && isSafeMapFile(fileRaw) ? fileRaw : undefined;
   const order = typeof record.order === "number" ? record.order : 999;
   const childrenInput = Array.isArray(record.children) ? record.children : undefined;
   const children = childrenInput
@@ -167,7 +198,25 @@ async function buildSidebarNodesFromMap(
       continue;
     }
 
-    const filePath = path.join(context.currentDirPath, item.file);
+    // 文件名白名单 + 根目录边界双重校验：file 来自 map.json，必须限制在 docs 根内。
+    // 与 docs-asset.ts 的静态资源入口保持同一套校验策略。
+    const candidate = path.resolve(context.currentDirPath, item.file);
+    if (!isSafeMapFile(item.file) || !isInsideDocsRoot(candidate)) {
+      console.warn(`Unsafe doc path rejected: ${item.file}`);
+      continue;
+    }
+
+    let filePath: string;
+    try {
+      // realpath 后再校验一次，挡住指向 docs 外部的软链接
+      filePath = await fs.realpath(candidate);
+    } catch {
+      continue;
+    }
+    if (!isInsideDocsRoot(filePath)) {
+      console.warn(`Unsafe doc path rejected (symlink): ${item.file}`);
+      continue;
+    }
 
     try {
       const stat = await fs.stat(filePath);

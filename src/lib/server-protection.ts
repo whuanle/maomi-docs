@@ -5,6 +5,12 @@ const DEFAULT_SEARCH_RATE_LIMIT_MAX_REQUESTS = 90;
 const DEFAULT_SEARCH_MAX_CONCURRENT = 4;
 const DEFAULT_STATS_RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_STATS_RATE_LIMIT_MAX_REQUESTS = 120;
+// 面向 AI 的只读文档接口（catalog / content）单独一个限流桶：
+// 它们会返回目录索引和正文，比普通搜索更"重"，需要能独立收紧。
+const DEFAULT_DOCS_API_RATE_LIMIT_WINDOW_MS = 60_000;
+const DEFAULT_DOCS_API_RATE_LIMIT_MAX_REQUESTS = 60;
+// 单文档正文读取的全局并发上限，避免并发扫盘把事件循环拖住。
+const DEFAULT_DOCS_MAX_CONCURRENT_READS = 4;
 const DEFAULT_LLM_RATE_LIMIT_WINDOW_MS = 60_000;
 // llms.txt / llms-full.txt 是全量文档导出，每次未命中缓存的请求都要扫盘拼正文，
 // 阈值比普通接口紧得多
@@ -118,6 +124,13 @@ const llmRateLimiter = new FixedWindowRateLimiter(
   getEnvNumber("LLM_RATE_LIMIT_WINDOW_MS", DEFAULT_LLM_RATE_LIMIT_WINDOW_MS),
   getEnvNumber("LLM_RATE_LIMIT_MAX_REQUESTS", DEFAULT_LLM_RATE_LIMIT_MAX_REQUESTS),
 );
+const docsApiRateLimiter = new FixedWindowRateLimiter(
+  getEnvNumber("DOCS_API_RATE_LIMIT_WINDOW_MS", DEFAULT_DOCS_API_RATE_LIMIT_WINDOW_MS),
+  getEnvNumber("DOCS_API_RATE_LIMIT_MAX_REQUESTS", DEFAULT_DOCS_API_RATE_LIMIT_MAX_REQUESTS),
+);
+const docsReadConcurrencyGuard = new ConcurrencyGuard(
+  getEnvNumber("DOCS_MAX_CONCURRENT_READS", DEFAULT_DOCS_MAX_CONCURRENT_READS),
+);
 
 export function checkMcpRateLimit(clientIp: string) {
   return mcpRateLimiter.check(`mcp:${clientIp}`);
@@ -135,8 +148,16 @@ export function checkLlmRateLimit(clientIp: string) {
   return llmRateLimiter.check(`llm:${clientIp}`);
 }
 
+export function checkDocsApiRateLimit(clientIp: string) {
+  return docsApiRateLimiter.check(`docs-api:${clientIp}`);
+}
+
 export async function runSearchTask<T>(task: () => Promise<T>) {
   return searchConcurrencyGuard.run(task);
+}
+
+export async function runDocReadTask<T>(task: () => Promise<T>) {
+  return docsReadConcurrencyGuard.run(task);
 }
 
 function normalizeIp(raw: string | null | undefined) {

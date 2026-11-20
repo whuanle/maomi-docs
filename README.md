@@ -447,6 +447,12 @@ POST /mcp
 当前提供的工具：
 
 - `search_docs`：搜索文档内容，参数支持 `query`、`locale`、`limit`
+- `list_modules`：列出全部模块与文档路径，方便 AI 先发现再读取
+- `get_doc`：读取单篇文档正文，支持 `path` 或 `moduleId` + `slug`
+
+此外还提供 REST 接口 `GET /api/catalog`（文档目录）、`GET /api/content`（正文）、`GET /api/search`（搜索）。
+
+完整的客户端配置示例、参数说明与限流配置见站点文档模块「API 与 MCP」：`docs/api/README.md`（页面 `/zh/api`）。
 
 最小初始化请求示例：
 
@@ -502,6 +508,9 @@ http://your-host/mcp
 | `SEARCH_RATE_LIMIT_MAX_REQUESTS` | 每个 IP 在窗口内最大搜索请求数 | `90` |
 | `SEARCH_MAX_CONCURRENT_REQUESTS` | 搜索最大并发数 | `4` |
 | `SEARCH_INDEX_TTL_MS` | 搜索索引缓存时长 | `300000` |
+| `DOCS_API_RATE_LIMIT_WINDOW_MS` | `/api/catalog`、`/api/content` 共享限流窗口 | `60000` |
+| `DOCS_API_RATE_LIMIT_MAX_REQUESTS` | 每 IP 每窗口最大文档接口请求数 | `60` |
+| `DOCS_MAX_CONCURRENT_READS` | 文档读取全局并发上限 | `4` |
 | `STATS_RATE_LIMIT_WINDOW_MS` | 统计接口限流窗口 | `60000` |
 | `STATS_RATE_LIMIT_MAX_REQUESTS` | 每个 IP 在窗口内最大统计请求数 | `120` |
 | `LLM_RATE_LIMIT_WINDOW_MS` | `llms.txt` / `llms-full.txt` 共享限流窗口 | `60000` |

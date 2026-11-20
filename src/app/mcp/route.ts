@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { buildDocCatalogIndex, formatDocContent, resolveDoc } from "@/lib/docs-api";
 import { sanitizeLocale, searchDocs } from "@/lib/search";
 import {
   checkMcpRateLimit,
@@ -7,6 +8,7 @@ import {
   extractClientIp,
   readJsonBody,
   RequestBodyTooLargeError,
+  runDocReadTask,
   runSearchTask,
   ServerBusyError,
 } from "@/lib/server-protection";
@@ -16,11 +18,14 @@ export const dynamic = "force-dynamic";
 
 const SERVER_INFO = {
   name: "maomi-docs-mcp",
-  version: "1.0.0",
+  version: "1.1.0",
 };
 const MCP_PROTOCOL_VERSION = "2025-06-18";
 const SEARCH_TOOL_NAME = "search_docs";
-// JSON-RPC 请求里只有 query/locale/limit，超过这个体积一定是异常流量
+const LIST_MODULES_TOOL_NAME = "list_modules";
+const GET_DOC_TOOL_NAME = "get_doc";
+const TOOL_NAMES = [SEARCH_TOOL_NAME, LIST_MODULES_TOOL_NAME, GET_DOC_TOOL_NAME];
+// JSON-RPC 请求里只有 query/locale/limit/path 等短参数，超过这个体积一定是异常流量
 const MAX_BODY_BYTES = 64 * 1024;
 
 export async function GET() {
@@ -31,7 +36,7 @@ export async function GET() {
       protocolVersion: MCP_PROTOCOL_VERSION,
       endpoint: "/mcp",
       auth: process.env.MCP_AUTH_TOKEN ? "bearer" : "optional",
-      tools: [SEARCH_TOOL_NAME],
+      tools: TOOL_NAMES,
     },
     {
       headers: {
@@ -123,7 +128,11 @@ export async function POST(request: NextRequest) {
         return createJsonRpcResultResponse(
           requestId,
           {
-            tools: [createSearchToolDefinition()],
+            tools: [
+              createSearchToolDefinition(),
+              createListModulesToolDefinition(),
+              createGetDocToolDefinition(),
+            ],
           },
           rateLimitHeaders,
         );
@@ -178,17 +187,17 @@ async function handleToolCall(
   params: unknown,
   rateLimitHeaders: Record<string, string>,
 ) {
-  const toolCall = params as {
-    name?: unknown;
-    arguments?: unknown;
-    args?: unknown;
-  };
+  const toolCall =
+    params && typeof params === "object" && !Array.isArray(params)
+      ? (params as Record<string, unknown>)
+      : null;
+  const name = typeof toolCall?.name === "string" ? toolCall.name : "";
 
-  if (toolCall?.name !== SEARCH_TOOL_NAME) {
+  if (!TOOL_NAMES.includes(name)) {
     return createJsonRpcErrorResponse(
       requestId,
       -32602,
-      `Unsupported tool: ${String(toolCall?.name ?? "")}`,
+      `Unsupported tool: ${name || "(empty)"}`,
       400,
       undefined,
       rateLimitHeaders,
@@ -196,16 +205,41 @@ async function handleToolCall(
   }
 
   const rawArguments =
-    toolCall.arguments && typeof toolCall.arguments === "object"
+    toolCall?.arguments && typeof toolCall.arguments === "object" && !Array.isArray(toolCall.arguments)
       ? (toolCall.arguments as Record<string, unknown>)
-      : toolCall.args && typeof toolCall.args === "object"
+      : toolCall?.args && typeof toolCall.args === "object" && !Array.isArray(toolCall.args)
         ? (toolCall.args as Record<string, unknown>)
-        : null;
+        : {};
 
-  const query = typeof rawArguments?.query === "string" ? rawArguments.query.trim() : "";
+  switch (name) {
+    case SEARCH_TOOL_NAME:
+      return handleSearchTool(requestId, rawArguments, rateLimitHeaders);
+    case LIST_MODULES_TOOL_NAME:
+      return handleListModulesTool(requestId, rawArguments, rateLimitHeaders);
+    case GET_DOC_TOOL_NAME:
+      return handleGetDocTool(requestId, rawArguments, rateLimitHeaders);
+    default:
+      // TOOL_NAMES 已校验，理论上到不了这里
+      return createJsonRpcErrorResponse(
+        requestId,
+        -32601,
+        "Method not found",
+        404,
+        undefined,
+        rateLimitHeaders,
+      );
+  }
+}
+
+async function handleSearchTool(
+  requestId: string | number | null,
+  args: Record<string, unknown>,
+  rateLimitHeaders: Record<string, string>,
+) {
+  const query = typeof args.query === "string" ? args.query.trim() : "";
   // locale 是搜索索引缓存的 key，必须过白名单形态校验，防止任意值撑爆缓存
-  const locale = sanitizeLocale(rawArguments?.locale);
-  const limitValue = typeof rawArguments?.limit === "number" ? rawArguments.limit : Number(rawArguments?.limit);
+  const locale = sanitizeLocale(args.locale);
+  const limitValue = typeof args.limit === "number" ? args.limit : Number(args.limit);
   const limit = Number.isFinite(limitValue) ? Math.min(Math.max(Math.trunc(limitValue), 1), 20) : 8;
 
   if (!query) {
@@ -232,32 +266,63 @@ async function handleToolCall(
 
   const results = await runSearchTask(() => searchDocs({ query, locale, limit }));
 
-  return createJsonRpcResultResponse(
+  return createToolResultResponse(
     requestId,
-    {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            {
-              query,
-              locale,
-              count: results.length,
-              results,
-            },
-            null,
-            2,
-          ),
-        },
-      ],
-      structuredContent: {
-        query,
-        locale,
-        count: results.length,
-        results,
-      },
-    },
+    { query, locale, count: results.length, results },
     rateLimitHeaders,
+  );
+}
+
+async function handleListModulesTool(
+  requestId: string | number | null,
+  args: Record<string, unknown>,
+  rateLimitHeaders: Record<string, string>,
+) {
+  const locale = sanitizeLocale(args.locale);
+  const catalog = await runDocReadTask(() => buildDocCatalogIndex(locale));
+  return createToolResultResponse(requestId, catalog, rateLimitHeaders);
+}
+
+async function handleGetDocTool(
+  requestId: string | number | null,
+  args: Record<string, unknown>,
+  rateLimitHeaders: Record<string, string>,
+) {
+  const doc = await runDocReadTask(() =>
+    resolveDoc({
+      path: args.path,
+      moduleId: args.moduleId,
+      slug: args.slug,
+      locale: args.locale,
+    }),
+  );
+
+  if (!doc) {
+    return createJsonRpcErrorResponse(
+      requestId,
+      -32602,
+      "Document not found. Provide a valid path, or moduleId + slug. Use list_modules to discover them.",
+      404,
+      undefined,
+      rateLimitHeaders,
+    );
+  }
+
+  return createToolResultResponse(requestId, formatDocContent(doc), rateLimitHeaders);
+}
+
+function createToolResultResponse(
+  id: string | number | null,
+  payload: unknown,
+  headers: Record<string, string>,
+) {
+  return createJsonRpcResultResponse(
+    id,
+    {
+      content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+      structuredContent: payload,
+    },
+    headers,
   );
 }
 
@@ -329,6 +394,58 @@ function createSearchToolDefinition() {
         },
       },
       required: ["query"],
+      additionalProperties: false,
+    },
+  };
+}
+
+function createListModulesToolDefinition() {
+  return {
+    name: LIST_MODULES_TOOL_NAME,
+    title: "List documentation modules",
+    description:
+      "List all documentation modules with their document titles and paths. Use this to discover documents before calling get_doc.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        locale: {
+          type: "string",
+          description: "Locale code used to build document paths, default is zh.",
+          default: "zh",
+        },
+      },
+      additionalProperties: false,
+    },
+  };
+}
+
+function createGetDocToolDefinition() {
+  return {
+    name: GET_DOC_TOOL_NAME,
+    title: "Read a documentation page",
+    description:
+      "Read the full Markdown content of one documentation page. Provide either path (e.g. /zh/kubernetes/xxx) or moduleId + slug. Content is truncated when very long.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Full document path, e.g. /zh/kubernetes/installation/xxx.",
+        },
+        moduleId: {
+          type: "string",
+          description: "Module id, e.g. kubernetes. Use together with slug.",
+        },
+        slug: {
+          type: "string",
+          description: "Document slug inside the module. Use together with moduleId.",
+        },
+        locale: {
+          type: "string",
+          description: "Locale code, default is zh. Only used when path is omitted.",
+          default: "zh",
+        },
+      },
       additionalProperties: false,
     },
   };
