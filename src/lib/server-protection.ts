@@ -72,21 +72,19 @@ class FixedWindowRateLimiter {
 }
 
 class ConcurrencyGuard {
-  private active = 0;
-
-  constructor(private readonly maxConcurrent: number) {}
+  constructor(private readonly kind: "search" | "read", private readonly maxConcurrent: number) {}
 
   async run<T>(task: () => Promise<T>) {
-    if (this.active >= this.maxConcurrent) {
+    if (active[this.kind] >= this.maxConcurrent) {
       throw new ServerBusyError();
     }
 
-    this.active += 1;
+    active[this.kind] += 1;
 
     try {
       return await task();
     } finally {
-      this.active -= 1;
+      active[this.kind] -= 1;
     }
   }
 }
@@ -113,9 +111,6 @@ const searchRateLimiter = new FixedWindowRateLimiter(
   getEnvNumber("SEARCH_RATE_LIMIT_WINDOW_MS", DEFAULT_SEARCH_RATE_LIMIT_WINDOW_MS),
   getEnvNumber("SEARCH_RATE_LIMIT_MAX_REQUESTS", DEFAULT_SEARCH_RATE_LIMIT_MAX_REQUESTS),
 );
-const searchConcurrencyGuard = new ConcurrencyGuard(
-  getEnvNumber("SEARCH_MAX_CONCURRENT_REQUESTS", DEFAULT_SEARCH_MAX_CONCURRENT),
-);
 const statsRateLimiter = new FixedWindowRateLimiter(
   getEnvNumber("STATS_RATE_LIMIT_WINDOW_MS", DEFAULT_STATS_RATE_LIMIT_WINDOW_MS),
   getEnvNumber("STATS_RATE_LIMIT_MAX_REQUESTS", DEFAULT_STATS_RATE_LIMIT_MAX_REQUESTS),
@@ -128,8 +123,16 @@ const docsApiRateLimiter = new FixedWindowRateLimiter(
   getEnvNumber("DOCS_API_RATE_LIMIT_WINDOW_MS", DEFAULT_DOCS_API_RATE_LIMIT_WINDOW_MS),
   getEnvNumber("DOCS_API_RATE_LIMIT_MAX_REQUESTS", DEFAULT_DOCS_API_RATE_LIMIT_MAX_REQUESTS),
 );
+// Next 各路由的模块图可能不同。共用计数器，错误类型仍由各自的调用方创建。
+const shared = globalThis as typeof globalThis & {
+  __maomiConcurrency?: { search: number; read: number };
+};
+const active = (shared.__maomiConcurrency ??= { search: 0, read: 0 });
+const searchConcurrencyGuard = new ConcurrencyGuard(
+  "search", getEnvNumber("SEARCH_MAX_CONCURRENT_REQUESTS", DEFAULT_SEARCH_MAX_CONCURRENT),
+);
 const docsReadConcurrencyGuard = new ConcurrencyGuard(
-  getEnvNumber("DOCS_MAX_CONCURRENT_READS", DEFAULT_DOCS_MAX_CONCURRENT_READS),
+  "read", getEnvNumber("DOCS_MAX_CONCURRENT_READS", DEFAULT_DOCS_MAX_CONCURRENT_READS),
 );
 
 export function checkMcpRateLimit(clientIp: string) {

@@ -1,45 +1,39 @@
 import { findCandidates, type SearchIndexEntry } from "@/lib/search-index";
 import { searchTerms } from "@/lib/search-terms";
-
-export interface SearchResultItem {
-  title: string;
-  path: string;
-  module: string;
-  snippet: string;
-}
-
-const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{1,8})?$/;
-
-export function sanitizeLocale(value: unknown): string {
-  const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return LOCALE_PATTERN.test(raw) ? raw : "zh";
-}
+import { searchLimit, type SearchPage, type SearchResultItem } from "@/contracts/docs";
+import { runSearchTask } from "@/lib/server-protection";
 
 interface SearchOptions {
   query: string;
   locale?: string;
   limit?: number;
+  signal?: AbortSignal;
 }
 
 export async function searchDocs(options: SearchOptions): Promise<SearchResultItem[]> {
   return (await searchDocsPage(options)).results;
 }
 
-export async function searchDocsPage({
+export function searchDocsPage(options: SearchOptions & { offset?: number }): Promise<SearchPage> {
+  return runSearchTask(() => searchPage(options));
+}
+
+async function searchPage({
   query,
   locale = "zh",
   limit = 10,
   offset = 0,
+  signal,
 }: SearchOptions & { offset?: number }) {
   const normalizedQuery = query.trim().replace(/\s+/g, " ").toLowerCase();
   if (!normalizedQuery) {
     return { results: [], total: 0 };
   }
 
-  const safeLimit = Math.min(Math.max(limit, 1), 20);
+  const safeLimit = searchLimit(limit, 10);
   const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
   const terms = searchTerms(normalizedQuery);
-  const entries = await findCandidates(terms);
+  const entries = await findCandidates(terms, signal);
   const matches: Array<{ entry: SearchIndexEntry; score: number }> = [];
 
   for (const entry of entries) {

@@ -47,6 +47,7 @@ interface StatsRuntime {
   viewBatcher: CounterBatcher;
   dailyBatcher: CounterBatcher;
   ready: Promise<void> | null;
+  closing?: Promise<void>;
   shutdownRegistered: boolean;
 }
 
@@ -163,6 +164,7 @@ async function migrateLegacyJson(): Promise<void> {
  * 确保侧库已打开且历史数据已迁移。多个模块实例共享同一个 promise。
  */
 function ensureReady(): Promise<void> {
+  if (runtime.closing) return runtime.closing.then(ensureReady);
   if (!runtime.ready) {
     runtime.ready = (async () => {
       registerShutdown(runtime);
@@ -236,6 +238,7 @@ function shouldCountView(key: string) {
  * 返回的数值已合并未落库的增量。
  */
 export async function recordView(docPath: string, viewerKey: string): Promise<StatsSnapshot> {
+  while (runtime.closing) await runtime.closing;
   if (shouldCountView(`${docPath}\u0000${viewerKey}`)) {
     runtime.viewBatcher.increment(docPath);
     runtime.dailyBatcher.increment(`${docPath}\u0000${getTodayKey()}`);
@@ -304,28 +307,30 @@ export async function getStats(docPath: string): Promise<StatsSnapshot> {
   }
 }
 
-/**
- * 退出前把缓冲写完并 CHECKPOINT 关库。
- * WAL 本身保证崩溃时不丢已提交数据，这里只是让退出更干净（也确认不丢未落库增量）。
- */
+/** 停止接收新操作，先排空批处理和读写队列，再关闭统计库。 */
+export function closeStats(): Promise<void> {
+  if (runtime.closing) return runtime.closing;
+  runtime.closing = (async () => {
+    await runtime.ready;
+    await Promise.all([
+      runtime.viewBatcher.flushForShutdown(),
+      runtime.dailyBatcher.flushForShutdown(),
+    ]);
+    const handle = peekAnalyticsHandle();
+    if (handle) await closeAnalyticsDatabase(handle);
+  })().finally(() => {
+    runtime.ready = null;
+    runtime.closing = undefined;
+  });
+  return runtime.closing;
+}
+
 function registerShutdown(target: StatsRuntime): void {
   if (target.shutdownRegistered) return;
   target.shutdownRegistered = true;
-
-  let running = false;
   const shutdown = () => {
-    if (running) return;
-    running = true;
-    void (async () => {
-      await Promise.allSettled([
-        target.viewBatcher.flushForShutdown(),
-        target.dailyBatcher.flushForShutdown(),
-      ]);
-      const handle = peekAnalyticsHandle();
-      if (handle) await closeAnalyticsDatabase(handle);
-    })();
+    void closeStats().catch((error) => console.error("[stats] 关闭统计库失败", error));
   };
-
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
   process.once("beforeExit", shutdown);

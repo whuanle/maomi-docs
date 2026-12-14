@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sanitizeLocale, searchDocsPage } from "@/lib/search";
+import { MAX_QUERY_LENGTH, sanitizeLocale, SEARCH_PAGE_SIZE } from "@/contracts/docs";
+import { searchDocsPage } from "@/lib/search";
 import {
   checkSearchRateLimit,
   createRateLimitHeaders,
   extractClientIp,
-  runSearchTask,
   ServerBusyError,
 } from "@/lib/server-protection";
 
 export const dynamic = "force-dynamic";
-
-// 与 MCP 端点对齐：超长查询只可能是异常流量
-const MAX_QUERY_LENGTH = 200;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -39,14 +36,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const page = await runSearchTask(() =>
-      searchDocsPage({
-        query,
-        locale,
-        offset: Number(searchParams.get("offset")),
-        limit: 20,
-      }),
-    );
+    const page = await searchDocsPage({
+      query,
+      locale,
+      offset: Number(searchParams.get("offset")),
+      limit: SEARCH_PAGE_SIZE,
+      signal: request.signal,
+    });
 
     return NextResponse.json(
       page,
@@ -55,6 +51,7 @@ export async function GET(request: NextRequest) {
       },
     );
   } catch (error) {
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
     if (error instanceof ServerBusyError) {
       return NextResponse.json(
         { results: [], error: "server_busy" },

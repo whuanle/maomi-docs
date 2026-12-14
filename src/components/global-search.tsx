@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import type { SearchResultItem } from "@/lib/search";
+import { MAX_QUERY_LENGTH, type SearchPage, type SearchResultItem } from "@/contracts/docs";
 import { searchTerms } from "@/lib/search-terms";
 
 export function GlobalSearch({ locale }: { locale: string }) {
@@ -56,7 +56,7 @@ export function GlobalSearch({ locale }: { locale: string }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="搜索文档..."
-                maxLength={200}
+                maxLength={MAX_QUERY_LENGTH}
                 className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
                 autoFocus
               />
@@ -108,7 +108,7 @@ function SearchResults({ query, locale, onSelect }: {
           }
           return;
         }
-        const data = await response.json();
+        const data: SearchPage = await response.json();
         if (signal.aborted) return;
         setResults((previous) => [...previous, ...data.results]);
         setTotal(data.total);

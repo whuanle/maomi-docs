@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildDocCatalogIndex } from "@/lib/docs-api";
-import { sanitizeLocale } from "@/lib/search";
+import { listCatalog } from "@/lib/docs-api";
+import { sanitizeLocale } from "@/contracts/docs";
 import {
   checkDocsApiRateLimit,
   createRateLimitHeaders,
   extractClientIp,
-  runDocReadTask,
   ServerBusyError,
 } from "@/lib/server-protection";
 
@@ -27,7 +26,7 @@ export async function GET(request: NextRequest) {
   const locale = sanitizeLocale(new URL(request.url).searchParams.get("locale"));
 
   try {
-    const catalog = await runDocReadTask(() => buildDocCatalogIndex(locale));
+    const catalog = await listCatalog(locale);
     return NextResponse.json(catalog, {
       headers: createRateLimitHeaders(rateLimit),
     });

@@ -10,7 +10,6 @@ import rehypeSlug from "rehype-slug";
 import rehypeRaw from "rehype-raw";
 import rehypeKatex from "rehype-katex";
 import { rehypeSanitizeHtml } from "@/lib/rehype-sanitize-html";
-import Prism from "prismjs";
 import path from "path";
 import { stripFrontmatter } from "@/lib/markdown";
 import { ZoomableImage } from "./zoomable-image";
@@ -18,34 +17,10 @@ import { MermaidDiagram } from "./mermaid-diagram";
 import { CodeTabs } from "./doc-tabs";
 import { remarkCodeTabs } from "@/lib/remark-code-tabs";
 
-// 导入 PrismJS 语言支持
-import "prismjs/components/prism-bash";
-import "prismjs/components/prism-javascript";
-import "prismjs/components/prism-typescript";
-import "prismjs/components/prism-jsx";
-import "prismjs/components/prism-tsx";
-import "prismjs/components/prism-css";
-import "prismjs/components/prism-scss";
-import "prismjs/components/prism-json";
-import "prismjs/components/prism-yaml";
-import "prismjs/components/prism-markdown";
-import "prismjs/components/prism-python";
-import "prismjs/components/prism-java";
-import "prismjs/components/prism-c";
-import "prismjs/components/prism-cpp";
-import "prismjs/components/prism-csharp";
-import "prismjs/components/prism-go";
-import "prismjs/components/prism-rust";
-import "prismjs/components/prism-sql";
-import "prismjs/components/prism-docker";
-import "prismjs/components/prism-nginx";
-import "prismjs/components/prism-powershell";
-import "prismjs/components/prism-shell-session";
-
 interface DocContentClientProps {
   content: string;
-  filePath?: string;
-  currentPath?: string;
+  directory: string;
+  currentPath: string;
 }
 
 interface MarkdownNode {
@@ -146,26 +121,10 @@ function remarkPreserveBlankLines() {
   };
 }
 
-function getDocBaseDir(filePath: string): string {
-  const normalizedPath = filePath.replace(/\\/g, "/");
-  const docsMarker = "/docs/";
-  const markerIndex = normalizedPath.lastIndexOf(docsMarker);
-
-  let pathInDocs: string;
-  if (markerIndex >= 0) {
-    pathInDocs = normalizedPath.slice(markerIndex + docsMarker.length);
-  } else if (normalizedPath.startsWith("docs/")) {
-    pathInDocs = normalizedPath.slice("docs/".length);
-  } else {
-    pathInDocs = normalizedPath;
-  }
-
-  const docDir = path.posix.dirname(pathInDocs);
-  if (!docDir || docDir === ".") {
-    return "/docs";
-  }
-
-  return `/docs/${docDir}`;
+// react-markdown 的语法树节点无需传给 DOM。
+function domProps<T>(props: T & { node?: unknown }) {
+  delete props.node;
+  return props;
 }
 
 function resolveAssetSrc(src: string, docBaseDir: string): string {
@@ -178,36 +137,6 @@ function resolveAssetSrc(src: string, docBaseDir: string): string {
 
   const normalizedSrc = trimmed.replace(/\\/g, "/");
   return path.posix.join(docBaseDir, normalizedSrc);
-}
-
-function getDocRouteBasePath(filePath: string, currentPath: string): string | null {
-  const currentSegments = currentPath.split("/").filter(Boolean);
-  if (currentSegments.length < 2) {
-    return null;
-  }
-
-  const locale = currentSegments[0];
-  const normalizedPath = filePath.replace(/\\/g, "/");
-  const docsMarker = "/docs/";
-  const markerIndex = normalizedPath.lastIndexOf(docsMarker);
-
-  let pathInDocs: string;
-  if (markerIndex >= 0) {
-    pathInDocs = normalizedPath.slice(markerIndex + docsMarker.length);
-  } else if (normalizedPath.startsWith("docs/")) {
-    pathInDocs = normalizedPath.slice("docs/".length);
-  } else {
-    pathInDocs = normalizedPath;
-  }
-
-  const pathSegments = pathInDocs.split("/").filter(Boolean);
-  if (pathSegments.length === 0) {
-    return null;
-  }
-
-  const moduleId = pathSegments[0] || currentSegments[1];
-  const docDirSegments = pathSegments.slice(1, -1);
-  return `/${[locale, moduleId, ...docDirSegments].join("/")}`;
 }
 
 function resolveDocHref(href: string, docRouteBasePath: string): string {
@@ -249,7 +178,7 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
   return path.posix.normalize(path.posix.join(docBaseDir, relativePath));
 }
 
-export function DocContentClient({ content, filePath, currentPath }: DocContentClientProps) {
+export function DocContentClient({ content, directory, currentPath }: DocContentClientProps) {
   const articleRef = useRef<HTMLDivElement>(null);
 
   // 预处理 content
@@ -258,56 +187,54 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
   // 1. 移除 frontmatter
   processedContent = stripFrontmatter(processedContent);
 
-  const docBaseDir = filePath ? getDocBaseDir(filePath) : null;
+  const docBaseDir = `/docs/${directory}`;
 
   // 2. 处理图片/视频路径
-  if (docBaseDir) {
-    // markdown 视频语法 ![alt](demo.mp4) 转为 <video> 播放器
-    processedContent = processedContent.replace(
-      /!\[([^\]]*)\]\(([^)]+\.(?:mp4|m4v|webm|mov|ogv))\)/gi,
-      (match, alt, src) => {
-        return `<video controls preload="metadata" src="${resolveAssetSrc(src, docBaseDir)}"></video>`;
-      }
-    );
+  // markdown 视频语法 ![alt](demo.mp4) 转为 <video> 播放器
+  processedContent = processedContent.replace(
+    /!\[([^\]]*)\]\(([^)]+\.(?:mp4|m4v|webm|mov|ogv))\)/gi,
+    (match, alt, src) => {
+      return `<video controls preload="metadata" src="${resolveAssetSrc(src, docBaseDir)}"></video>`;
+    }
+  );
 
-    // 处理 markdown 图片路径 ![alt](src)
-    processedContent = processedContent.replace(
-      /!\[([^\]]*)\]\((?!http|\/)([^)]+)\)/g,
-      (match, alt, src) => {
-        return `![${alt}](${resolveAssetSrc(src, docBaseDir)})`;
-      }
-    );
+  // 处理 markdown 图片路径 ![alt](src)
+  processedContent = processedContent.replace(
+    /!\[([^\]]*)\]\((?!http|\/)([^)]+)\)/g,
+    (match, alt, src) => {
+      return `![${alt}](${resolveAssetSrc(src, docBaseDir)})`;
+    }
+  );
 
-    // 处理 HTML img 标签的 src
-    processedContent = processedContent.replace(
-      /<img\s+([^\u003e]*)src=["'](?!http|\/)([^"']+)["']([^\u003e]*)\u003e/g,
-      (match, before, src, after) => {
-        return `<img ${before}src="${resolveAssetSrc(src, docBaseDir)}"${after}>`;
-      }
-    );
+  // 处理 HTML img 标签的 src
+  processedContent = processedContent.replace(
+    /<img\s+([^\u003e]*)src=["'](?!http|\/)([^"']+)["']([^\u003e]*)\u003e/g,
+    (match, before, src, after) => {
+      return `<img ${before}src="${resolveAssetSrc(src, docBaseDir)}"${after}>`;
+    }
+  );
 
-    // 处理 HTML video / source 标签的 src
-    processedContent = processedContent.replace(
-      /(<video\b[^\u003e]*?\bsrc=["'])(?!http|\/)([^"']+)(["'])/gi,
-      (match, prefix, src, quote) => `${prefix}${resolveAssetSrc(src, docBaseDir)}${quote}`
-    );
+  // 处理 HTML video / source 标签的 src
+  processedContent = processedContent.replace(
+    /(<video\b[^\u003e]*?\bsrc=["'])(?!http|\/)([^"']+)(["'])/gi,
+    (match, prefix, src, quote) => `${prefix}${resolveAssetSrc(src, docBaseDir)}${quote}`
+  );
 
-    processedContent = processedContent.replace(
-      /(<source\b[^\u003e]*?\bsrc=["'])(?!http|\/)([^"']+)(["'])/gi,
-      (match, prefix, src, quote) => `${prefix}${resolveAssetSrc(src, docBaseDir)}${quote}`
-    );
-  }
+  processedContent = processedContent.replace(
+    /(<source\b[^\u003e]*?\bsrc=["'])(?!http|\/)([^"']+)(["'])/gi,
+    (match, prefix, src, quote) => `${prefix}${resolveAssetSrc(src, docBaseDir)}${quote}`
+  );
 
-  const docRouteBasePath = filePath && currentPath ? getDocRouteBasePath(filePath, currentPath) : null;
+  const docRouteBasePath = `/${currentPath.split("/")[1]}/${directory}`;
 
-  // 高亮代码 - 延迟执行确保 ReactMarkdown 渲染完成
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (articleRef.current) {
-        Prism.highlightAllUnder(articleRef.current);
-      }
-    }, 0);
-    return () => clearTimeout(timer);
+    const root = articleRef.current;
+    if (!root?.querySelector("code[class*='language-']")) return;
+    let cancelled = false;
+    void import("./highlight-code").then(({ highlightCode }) => {
+      if (!cancelled) highlightCode(root);
+    }).catch((error) => console.warn("代码高亮加载失败", error));
+    return () => { cancelled = true; };
   }, [processedContent]);
 
   const markdownComponents = {
@@ -317,7 +244,7 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
         return <CodeTabs>{children}</CodeTabs>;
       }
       return (
-        <div className={className} {...props}>
+        <div className={className} {...domProps(props)}>
           {children}
         </div>
       );
@@ -353,7 +280,7 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
       // 如果是代码块（有 className），只返回 code 标签，因为 pre 已经由上面的组件处理了
       if (className) {
         return (
-          <code className={language ? `language-${language}` : ""} {...props}>
+          <code className={language ? `language-${language}` : ""} {...domProps(props)}>
             {children}
           </code>
         );
@@ -367,7 +294,7 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
       );
     },
     // 自定义图片
-    img({ src, alt, ...props }: ComponentPropsWithoutRef<"img">) {
+    img({ src, alt, ...props }: ComponentPropsWithoutRef<"img"> & { node?: unknown }) {
       const imageSrc = typeof src === "string" ? src : undefined;
 
       return (
@@ -375,16 +302,16 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
           src={imageSrc}
           alt={alt}
           className="block max-w-full mx-auto rounded-md my-6 cursor-zoom-in border border-[var(--border-default)]"
-          {...props}
+          {...domProps(props)}
         />
       );
     },
     // 自定义视频：统一宽度样式，默认可控制播放
-    video({ className, children, node: _node, ...props }: ComponentPropsWithoutRef<"video"> & { node?: unknown }) {
+    video({ className, children, ...props }: ComponentPropsWithoutRef<"video"> & { node?: unknown }) {
       return (
         <video
           className={className ?? "block max-w-full mx-auto rounded-md my-6 border border-[var(--border-default)]"}
-          {...props}
+          {...domProps(props)}
           controls
           preload="metadata"
         >
@@ -392,14 +319,14 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
         </video>
       );
     },
-    a({ href, children, node: _node, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
-      const resolvedHref = href && docRouteBasePath ? resolveDocHref(href, docRouteBasePath) : href;
+    a({ href, children, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
+      const resolvedHref = href ? resolveDocHref(href, docRouteBasePath) : href;
 
       // 附属文件链接：走 /docs 静态路由并以下载方式打开，避免浏览器当成页面路由 404
-      const assetHref = resolvedHref && docBaseDir ? resolveDocAssetHref(resolvedHref, docBaseDir) : null;
+      const assetHref = resolvedHref ? resolveDocAssetHref(resolvedHref, docBaseDir) : null;
       if (assetHref) {
         return (
-          <a href={assetHref} download {...props}>
+          <a href={assetHref} download {...domProps(props)}>
             {children}
           </a>
         );
@@ -407,14 +334,14 @@ export function DocContentClient({ content, filePath, currentPath }: DocContentC
 
       if (resolvedHref && resolvedHref.startsWith("/")) {
         return (
-          <Link href={resolvedHref} {...props}>
+          <Link href={resolvedHref} {...domProps(props)}>
             {children}
           </Link>
         );
       }
 
       return (
-        <a href={resolvedHref} {...props}>
+        <a href={resolvedHref} {...domProps(props)}>
           {children}
         </a>
       );

@@ -102,14 +102,13 @@ function sanitizeStyleAttribute(value: unknown): string | null {
 
 function sanitizeElement(node: HastNode) {
   const tagName = node.tagName?.toLowerCase();
-  const properties = node.properties;
-
-  if (!properties) {
-    if (tagName === "iframe") {
-      node.properties = { loading: "lazy", referrerPolicy: "no-referrer" };
-    }
-    return;
+  // 浏览器把 iframe 内的回退标记当作原始文本，SSR 转义后将导致 hydration 不一致。
+  if (tagName === "iframe") {
+    node.children = [];
+    node.properties ??= {};
   }
+  const properties = node.properties;
+  if (!properties) return;
 
   for (const key of Object.keys(properties)) {
     const lowerKey = key.toLowerCase();

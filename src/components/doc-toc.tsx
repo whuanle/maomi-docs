@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
-import { ArticleStats } from "./article-stats";
+import type { ReactNode } from "react";
 
 interface TocItem {
   id: string;
@@ -10,16 +10,10 @@ interface TocItem {
   level: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
-interface ArticleStatsSnapshot {
-  view: number;
-  like: number;
-}
-
 interface DocTocProps {
   containerId: string;
   markdownContent?: string;
-  docPath?: string;
-  articleStats?: ArticleStatsSnapshot;
+  articleStats?: ReactNode;
 }
 
 const DEFAULT_HEADER_OFFSET = 65;
@@ -34,7 +28,7 @@ function getHeaderOffset() {
   return Number.isFinite(parsedValue) ? parsedValue : DEFAULT_HEADER_OFFSET;
 }
 
-export function DocToc({ containerId, markdownContent, docPath, articleStats }: DocTocProps) {
+export function DocToc({ containerId, markdownContent, articleStats }: DocTocProps) {
   const [items, setItems] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
 
@@ -103,16 +97,7 @@ export function DocToc({ containerId, markdownContent, docPath, articleStats }: 
           </div>
         ) : null}
 
-        {articleStats && docPath ? (
-          <div className="mb-5">
-            <ArticleStats
-              variant="card"
-              docPath={docPath}
-              initialViews={articleStats.view}
-              initialLikes={articleStats.like}
-            />
-          </div>
-        ) : null}
+        {articleStats && <div className="mb-5">{articleStats}</div>}
 
         {hasTocItems ? (
           <>

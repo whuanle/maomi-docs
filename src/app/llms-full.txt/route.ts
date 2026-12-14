@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripFrontmatter } from "@/lib/doc-summary";
-import { buildDocCatalog } from "@/lib/llms-catalog";
+import { publishedDirectories, readDocument } from "@/lib/docs";
 import { getSiteConfig } from "@/lib/site-config";
 import { getSiteUrl } from "@/lib/site-url";
 import {
@@ -31,52 +31,40 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const [baseUrl, siteConfig, catalog] = await Promise.all([
-    getSiteUrl(),
-    getSiteConfig(),
-    buildDocCatalog(),
-  ]);
-
-  const parts: string[] = [];
-
-  parts.push(`# ${siteConfig.title}`);
-  parts.push("");
-  parts.push(`> ${siteConfig.description}`);
-  parts.push("");
-
-  for (const { module, docs } of catalog) {
-    parts.push("================================");
-    parts.push("");
-    parts.push(`# 模块：${module.title}`);
-    if (module.description) {
-      parts.push("");
-      parts.push(module.description);
-    }
-    parts.push("");
-
-    for (const doc of docs) {
-      const title = doc.frontmatter.title || doc.displayName;
-      const url = baseUrl ? `${baseUrl}${doc.urlPath}` : doc.urlPath;
-
-      parts.push("--------------------------------");
-      parts.push("");
-      parts.push(`标题：${title}`);
-      parts.push(`来源：${url}`);
-      parts.push("");
-
-      const body = stripFrontmatter(doc.contentRaw);
-      const trimmed = body.length > MAX_BODY_CHARS
-        ? `${body.slice(0, MAX_BODY_CHARS)}\n\n[内容已截断，完整内容见来源链接]`
-        : body;
-
-      parts.push(trimmed);
-      parts.push("");
+  const [baseUrl, config] = await Promise.all([getSiteUrl(), getSiteConfig()]);
+  async function* exportText() {
+    yield `# ${config.title}\n\n> ${config.description}\n\n`;
+    for await (const { moduleMeta: module, docs } of publishedDirectories("zh")) {
+      if (!docs.length) continue;
+      const description = module.description ? `\n\n${module.description}` : "";
+      yield `================================\n\n# 模块：${module.title}${description}\n\n`;
+      for (const ref of docs) {
+        if (request.signal.aborted) return;
+        const doc = await readDocument(ref);
+        if (!doc) continue;
+        const title = doc.frontmatter.title || doc.displayName;
+        const body = stripFrontmatter(doc.contentRaw);
+        const trimmed = body.length > MAX_BODY_CHARS
+          ? `${body.slice(0, MAX_BODY_CHARS)}\n\n[内容已截断，完整内容见来源链接]`
+          : body;
+        yield `--------------------------------\n\n标题：${title}\n来源：${baseUrl}${doc.urlPath}\n\n${trimmed}\n\n`;
+      }
     }
   }
 
-  const result = `${parts.join("\n")}\n`;
-
-  return new NextResponse(result, {
+  const chunks = exportText();
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = await chunks.next();
+      if (chunk.done) controller.close();
+      else controller.enqueue(encoder.encode(chunk.value));
+    },
+    async cancel() {
+      await chunks.return();
+    },
+  });
+  return new NextResponse(stream, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": TEXT_CACHE_CONTROL,

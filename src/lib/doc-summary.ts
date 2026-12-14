@@ -23,19 +23,18 @@ export function extractDocSummary(
 
   const body = stripFrontmatter(contentRaw);
   // 在清洗前去标题行，便于准确识别 ATX 标题（# 前缀）
-  const lines = body
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    // 跳过 ATX 标题行（# 标题、## 标题 ...）与 Setext 标题下划线
-    .filter((line) => !/^#{1,6}\s/.test(line))
-    .filter((line) => !/^(=+|-{2,})$/.test(line))
-    // 跳过纯作者/日期等元信息声明（中文文档常见）
-    .filter((line) => !/^(作者|来源|日期|更新时间|created|updated)\s*[:：]/i.test(line));
+  let summary = "";
+  for (const line of body.split("\n")) {
+    const text = line.trim();
+    if (!text || /^#{1,6}\s/.test(text) || /^(=+|-{2,})$/.test(text)) continue;
+    if (/^(作者|来源|日期|更新时间|created|updated)\s*[:：]/i.test(text) || isBlankOrNoise(text)) continue;
+    summary = cleanMarkdownLine(text).replace(/\s+/g, " ").trim();
+    break;
+  }
+  return truncateSummary(summary, limit);
+}
 
-  const candidate = lines.find((line) => !isBlankOrNoise(line)) ?? "";
-  const summary = cleanMarkdownLine(candidate).replace(/\s+/g, " ").trim();
-
+export function truncateSummary(summary: string, limit: number) {
   if (summary.length <= limit) {
     return summary;
   }
@@ -44,13 +43,6 @@ export function extractDocSummary(
   return truncated.endsWith("。") || truncated.endsWith(".") || truncated.endsWith("…")
     ? truncated
     : `${truncated}…`;
-}
-
-/**
- * 提取首段用于 llms.txt 的简短描述（约 80 字）。
- */
-export function extractShortSummary(contentRaw: string): string {
-  return extractDocSummary(contentRaw, 80);
 }
 
 /**

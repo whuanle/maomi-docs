@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { extractShortSummary } from "@/lib/doc-summary";
-import { buildDocCatalog } from "@/lib/llms-catalog";
+import { getDocMetadata, publishedDirectories } from "@/lib/docs";
 import { getSiteConfig } from "@/lib/site-config";
 import { getSiteUrl } from "@/lib/site-url";
 import {
@@ -29,10 +28,9 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const [baseUrl, siteConfig, catalog] = await Promise.all([
+  const [baseUrl, siteConfig] = await Promise.all([
     getSiteUrl(),
     getSiteConfig(),
-    buildDocCatalog(),
   ]);
 
   const lines: string[] = [];
@@ -50,7 +48,8 @@ export async function GET(request: NextRequest) {
   }
 
   // 按模块分组列出文档
-  for (const { module, docs } of catalog) {
+  for await (const { moduleMeta: module, docs } of publishedDirectories("zh")) {
+    if (!docs.length) continue;
     lines.push(`## ${module.title}`);
     if (module.description) {
       lines.push("");
@@ -58,8 +57,10 @@ export async function GET(request: NextRequest) {
     }
     lines.push("");
     for (const doc of docs) {
-      const title = doc.frontmatter.title || doc.displayName;
-      const summary = extractShortSummary(doc.contentRaw);
+      const meta = await getDocMetadata(doc);
+      if (!meta) continue;
+      const title = meta.frontmatter.title || doc.displayName;
+      const summary = meta.shortSummary;
       const url = baseUrl ? `${baseUrl}${doc.urlPath}` : doc.urlPath;
       const summaryText = summary ? `: ${summary}` : "";
       lines.push(`- [${title}]${summaryText}: ${url}`);

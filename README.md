@@ -477,7 +477,16 @@ POST /mcp
 
 站内搜索和 MCP 只收录 `docs/map.json` 及各级目录中已发布的文档。搜索范围包括模块、分组、标题、正文和代码示例。多个关键词需要同时命中，可以输入 `Kafka消费者` 或 `Kafka 消费者`。请求 `GET /api/search?q=C%23&locale=zh&offset=0` 可搜索 `C#`，响应中的 `total` 是匹配总数，`results` 每次最多返回 20 篇，下一次将 `offset` 设为已收到的篇数。
 
-搜索缓存使用独立的 `$STATS_DIR/search.duckdb`，本地默认路径为 `docs/.stats/search.duckdb`。进程首次搜索及缓存到期后的首次搜索会读取目录和原文，校验内容摘要。只有文档、目录或索引版本变化时才重建正文缓存和双字符倒排索引。磁盘缓存无法打开时使用进程内 DuckDB。可运行 `npx tsx --test tests/search.test.ts` 验证搜索和索引刷新。
+搜索使用独立的 `$STATS_DIR/search.duckdb`，本地默认为 `docs/.stats/search.duckdb`。第一次建库读取已发布文档。重启或缓存到期后，下次搜索检查目录和文件版本，仅更新变化的文档和倒排记录。删除、改名和目录排序也会同步。至少间隔 24 小时，在下一次索引校验时核对全文摘要，以应对挂载卷时间戳不可靠的情况。磁盘缓存无法打开时回退到进程内 DuckDB。
+
+默认没有定期扫描任务。低频搜索的站点可设置 `SEARCH_IDLE_CLOSE_MS=600000`，在最后一次查询结束 10 分钟后关闭搜索库。重新查询需要打开数据库并检查目录。内存索引关闭后需要重新建库。统计库独立处理，累积的阅读量仍按批次写入。
+
+### 运行时与验证
+
+- 一个 Next.js standalone 进程提供页面、REST 和 MCP。服务端共用文档和搜索函数，浏览器仍使用原有 HTTP 接口。
+- `GET /healthz` 返回 204，供容器检查 HTTP 存活状态。它不读取文档和数据库。发布验证还应检查实际文档和搜索。
+- 目录每次核对挂载的发布名单、目录表和文件版本，最多缓存 4096 份标题、更新时间和摘要。正文按需读取，`llms-full.txt` 逐篇输出。
+- 使用 `npx tsx --test tests/api-guide.test.ts tests/header-navigation.test.ts tests/search.test.ts tests/runtime.test.ts` 验证目录、搜索、REST、MCP 和统计生命周期。测试在临时目录中构造数据。
 
 点击右上角 **API** 打开系统内置的「API 与 MCP」页面（`/zh/api`）。页面会根据访问地址生成 Host、MCP 配置和请求示例，保留协议和端口。启用 MCP 鉴权时，示例只显示令牌占位符。该页面独立于文档卷，`api` 为保留模块名，旧版目录中的同名模块会自动忽略。
 
@@ -535,6 +544,7 @@ http://your-host/mcp
 | `SEARCH_RATE_LIMIT_MAX_REQUESTS` | 每个 IP 在窗口内最大搜索请求数 | `90` |
 | `SEARCH_MAX_CONCURRENT_REQUESTS` | 搜索最大并发数 | `4` |
 | `SEARCH_INDEX_TTL_MS` | 搜索索引重新校验间隔（毫秒） | `300000` |
+| `SEARCH_IDLE_CLOSE_MS` | 搜索库空闲关闭时间（毫秒），0 表示保持打开 | `0` |
 | `DOCS_API_RATE_LIMIT_WINDOW_MS` | `/api/catalog`、`/api/content` 共享限流窗口 | `60000` |
 | `DOCS_API_RATE_LIMIT_MAX_REQUESTS` | 每 IP 每窗口最大文档接口请求数 | `60` |
 | `DOCS_MAX_CONCURRENT_READS` | 文档读取全局并发上限 | `4` |
@@ -555,7 +565,8 @@ http://your-host/mcp
 | `src/lib/server-protection.ts` | 按 IP 固定窗口限流（MCP / 搜索 / 统计 / llms 各自独立）、搜索全局并发上限、请求体流式读取上限、从 XFF 右侧取 IP 防伪造、恒定时间 Token 比较 |
 | `src/lib/hotlink.ts`、`src/app/api/docs/[...path]/route.ts` | 图片/音视频 Referer/Origin 防盗链；`Origin: null` 与非法 Referer 拦截；403 响应 `no-store` |
 | `src/lib/docs-asset.ts` | 路径穿越、扩展名白名单、软链 realpath 边界校验、隐藏目录拒绝、超大文件上限 |
-| `src/lib/search.ts`、`src/lib/search-index.ts` | locale 格式校验、单页结果上限、DuckDB 参数化查询和索引刷新 |
+| `src/contracts/docs.ts` | locale、文档路径、搜索上限和响应类型 |
+| `src/lib/search.ts`、`src/lib/search-index.ts` | 并发控制、分页排序、DuckDB 参数化查询和增量索引刷新 |
 | `src/app/llms.txt`、`src/app/llms-full.txt` | 全量导出接口按 IP 限流，正文截断上限 |
 | `src/app/api/stats/route.ts` | 请求体 4KB 上限、docPath/visitorId 形态校验、去重键哈希化 |
 

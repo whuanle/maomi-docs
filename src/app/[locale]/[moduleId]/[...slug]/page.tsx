@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocLayout } from "@/components/doc-layout";
 import { StructuredData, buildArticleSchema } from "@/components/structured-data";
-import { getDocBySlug, getModuleContent } from "@/lib/docs";
-import { extractDocSummary } from "@/lib/doc-summary";
+import { getDocBySlug, getNeighbors, loadDocPage, normalizeSlugForLookup, documentDirectory } from "@/lib/docs";
 import { getSiteConfig, isSupportedLocale } from "@/lib/site-config";
-import { getAbsoluteUrl, getSiteUrl, isSiteUrlConfigured } from "@/lib/site-url";
-import { getStats } from "@/lib/stats-store";
+import { getAbsoluteUrl, getSiteUrl } from "@/lib/site-url";
+import { ServerArticleStats } from "@/components/server-article-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +31,7 @@ export async function generateMetadata({
   }
 
   const title = doc.frontmatter.title || doc.displayName;
-  const description = extractDocSummary(doc.contentRaw);
+  const description = doc.summary;
 
   return {
     title,
@@ -67,34 +66,21 @@ export default async function DocPage({
     notFound();
   }
 
-  const [content, doc] = await Promise.all([
-    getModuleContent(moduleId, locale),
-    getDocBySlug(locale, moduleId, slug),
-  ]);
+  const page = await loadDocPage(locale, moduleId, normalizeSlugForLookup(slug));
+  if (!page?.doc) notFound();
 
-  if (!content || !doc) {
-    notFound();
-  }
-
+  const { doc, sidebarTree } = page;
   const currentPath = doc.urlPath;
-  const currentIndex = content.docs.findIndex((d) => d.urlPath === doc.urlPath);
-  const prev = currentIndex > 0 ? content.docs[currentIndex - 1] : null;
-  const next = currentIndex < content.docs.length - 1 ? content.docs[currentIndex + 1] : null;
-
-  // 阅读量：服务端只读取统计用于首屏渲染，不在服务端记录阅读。
-  // 阅读量由客户端组件挂载时上报（每次访问 +1），避免服务端+客户端重复计数。
-  const articleStats = await getStats(currentPath);
-
-  const [siteConfig, siteUrl, configured] = await Promise.all([
+  const [siteConfig, siteUrl, { prev, next }] = await Promise.all([
     getSiteConfig(),
     getSiteUrl(),
-    isSiteUrlConfigured(),
+    getNeighbors(doc),
   ]);
 
-  const articleSchema = configured
+  const articleSchema = siteUrl
     ? buildArticleSchema({
         title: doc.frontmatter.title || doc.displayName,
-        description: extractDocSummary(doc.contentRaw),
+        description: doc.summary,
         url: `${siteUrl}${doc.urlPath}`,
         siteUrl,
         siteName: siteConfig.title,
@@ -108,11 +94,14 @@ export default async function DocPage({
       {articleSchema && <StructuredData data={articleSchema} />}
       <DocLayout
         currentPath={currentPath}
-        sidebarItems={content.sidebarTree}
-        doc={doc}
+        sidebarItems={sidebarTree}
+        doc={{
+          locale, moduleId, displayName: doc.displayName, frontmatter: doc.frontmatter,
+          contentRaw: doc.contentRaw, directory: documentDirectory(doc.filePath),
+        }}
         prev={prev}
         next={next}
-        articleStats={articleStats}
+        articleStats={<ServerArticleStats docPath={currentPath} variant="card" />}
       />
     </>
   );

@@ -4,34 +4,34 @@ import Link from "next/link";
 import { DocContent } from "./doc-content";
 import { DocToc } from "./doc-toc";
 import { Sidebar } from "./sidebar";
-import { SidebarNode } from "@/lib/docs";
+import type { ReactNode } from "react";
+import type { SidebarNode } from "@/lib/docs";
 import { startsWithMarkdownHeading } from "@/lib/markdown";
 
 interface DocItem {
   moduleId: string;
   locale: string;
   displayName: string;
-  urlPath: string;
   contentRaw: string;
   frontmatter: {
     title?: string;
     updatedAt?: string;
   };
-  filePath?: string;
+  directory: string;
 }
 
-interface ArticleStatsSnapshot {
-  view: number;
-  like: number;
+interface NavigationLink {
+  title: string;
+  urlPath: string;
 }
 
 interface DocLayoutProps {
   currentPath: string;
   sidebarItems: SidebarNode[];
   doc: DocItem;
-  prev?: DocItem | null;
-  next?: DocItem | null;
-  articleStats?: ArticleStatsSnapshot;
+  prev?: NavigationLink | null;
+  next?: NavigationLink | null;
+  articleStats: ReactNode;
 }
 
 export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleStats }: DocLayoutProps) {
@@ -76,7 +76,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
 
           {/* Content */}
           <div id={articleContainerId}>
-            <DocContent content={doc.contentRaw} filePath={doc.filePath} currentPath={currentPath} />
+            <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath} />
           </div>
 
           {/* Prev/Next Navigation */}
@@ -94,7 +94,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
                     上一篇
                   </span>
                   <span className="text-sm font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-600)]">
-                    {prev.frontmatter.title ?? prev.displayName}
+                    {prev.title}
                   </span>
                 </Link>
               ) : (
@@ -113,7 +113,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
                     </svg>
                   </span>
                   <span className="text-sm font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-600)]">
-                    {next.frontmatter.title ?? next.displayName}
+                    {next.title}
                   </span>
                 </Link>
               ) : (
@@ -127,7 +127,6 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
       <DocToc
         containerId={articleContainerId}
         markdownContent={doc.contentRaw}
-        docPath={doc.urlPath}
         articleStats={articleStats}
       />
     </div>

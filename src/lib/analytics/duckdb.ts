@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBInstance, DuckDBConnection } from "@duckdb/node-api";
 
 /**
  * DuckDB 统计侧库（analytics sidecar）。
@@ -48,15 +48,21 @@ async function openAnalyticsDatabase(dbPath: string, ddl: readonly string[]): Pr
   await fs.mkdir(path.dirname(dbPath), { recursive: true });
 
   // threads=1：文档站全是单行点查与大批量 upsert，串行执行器省掉线程池开销
+  const { DuckDBInstance } = await import("@duckdb/node-api");
   const instance = await DuckDBInstance.create(dbPath, { threads: "1" });
-  const writer = await instance.connect();
-  const reader = await instance.connect();
-
-  for (const statement of ddl) {
-    await writer.run(statement);
+  let writer: DuckDBConnection | undefined;
+  let reader: DuckDBConnection | undefined;
+  try {
+    writer = await instance.connect();
+    reader = await instance.connect();
+    for (const statement of ddl) await writer.run(statement);
+    return { instance, writer, reader, dbPath, closed: false };
+  } catch (error) {
+    reader?.closeSync();
+    writer?.closeSync();
+    instance.closeSync();
+    throw error;
   }
-
-  return { instance, writer, reader, dbPath, closed: false };
 }
 
 /**
@@ -64,7 +70,10 @@ async function openAnalyticsDatabase(dbPath: string, ddl: readonly string[]): Pr
  */
 export async function closeAnalyticsDatabase(handle: AnalyticsHandle): Promise<void> {
   if (handle.closed) return;
+  await Promise.all([runtime.readChain, runtime.writeChain]);
+  if (handle.closed) return;
   handle.closed = true;
+  if (runtime.handle === handle) runtime.handle = null;
   try {
     await handle.writer.run("CHECKPOINT");
   } catch {
@@ -88,10 +97,7 @@ export function getAnalyticsHandle(dbPath: string, ddl: readonly string[]): Prom
         runtime.handle = handle;
         return handle;
       })
-      .catch((err) => {
-        runtime.opening = null;
-        throw err;
-      });
+      .finally(() => { runtime.opening = null; });
   }
   return runtime.opening;
 }

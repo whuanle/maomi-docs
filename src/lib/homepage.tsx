@@ -33,7 +33,7 @@ export async function loadHomePageMdx() {
   unstable_noStore();
 
   const source = await resolveHomePageSource();
-  const parsed = matter(source);
+  const parsed = matter(source, {});
   const frontmatter = parsed.data as HomePageFrontmatter;
   const content = parsed.content;
 

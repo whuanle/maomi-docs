@@ -1,3 +1,4 @@
+import { cache } from "react";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { unstable_noStore } from "next/cache";
@@ -188,7 +189,7 @@ function normalizeRecord(value: unknown): SiteRecord | undefined {
   return href ? { text, href } : { text };
 }
 
-export async function getSiteConfig(): Promise<SiteConfig> {
+export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteConfig> {
   unstable_noStore();
 
   try {
@@ -227,7 +228,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   } catch {
     return DEFAULT_SITE_CONFIG;
   }
-}
+});
 
 export async function isSupportedLocale(locale: string) {
   return locale === "zh";

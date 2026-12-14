@@ -1,24 +1,31 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
+import { cache } from "react";
+import { MODULE_ID_PATTERN } from "@/contracts/docs";
+import { extractDocSummary, truncateSummary } from "./doc-summary";
 
 const docsRoot = path.join(process.cwd(), "docs");
 const rootMapJsonPath = path.join(docsRoot, "map.json");
 
-export interface DocItem {
+export interface DocRef {
   moduleId: string;
   locale: string;
   displayName: string;
   urlPath: string;
-  contentRaw: string;
-  frontmatter: {
-    title?: string;
-    updatedAt?: string;
-  };
+  version: string;
+  mtime: Date;
   fileName: string;
   order: number;
   filePath: string;
 }
+
+interface DocMetadata {
+  frontmatter: { title?: string; updatedAt?: string };
+  summary: string;
+  shortSummary: string;
+}
+export type DocItem = DocRef & DocMetadata & { contentRaw: string };
 
 export interface SidebarNode {
   type: "doc" | "group";
@@ -49,11 +56,11 @@ interface BuildMapContext {
   locale: string;
   currentDirPath: string;
   currentSlugSegments: string[];
-  docs: DocItem[];
-  sequence: { value: number };
+  docs: DocRef[];
+  ancestors: Set<string>;
 }
 
-function normalizeSlugForLookup(slug: string[]) {
+export function normalizeSlugForLookup(slug: string[]) {
   if (slug.length === 0) {
     return "";
   }
@@ -64,9 +71,9 @@ function normalizeSlugForLookup(slug: string[]) {
   return normalized.join("/");
 }
 
-export async function listModules(): Promise<ModuleMeta[]> {
+export const listModules = cache(async function listModules(): Promise<ModuleMeta[]> {
   try {
-    const raw = await fs.readFile(rootMapJsonPath, "utf8");
+    const raw = await readMapFile(rootMapJsonPath);
     const items = JSON.parse(raw);
     // /[locale]/api 已是系统页面，兼容仍含旧 api 条目的挂载目录。
     return items.filter((item: { directory: string }) => item.directory !== "api").map(
@@ -87,7 +94,7 @@ export async function listModules(): Promise<ModuleMeta[]> {
   } catch {
     return [];
   }
-}
+});
 
 /**
  * map.json 里的 file 会参与 path.join，必须卡住形态：
@@ -150,9 +157,15 @@ function normalizeMapJsonItem(item: unknown): MapJsonItem | null {
   };
 }
 
+async function readMapFile(file: string) {
+  const resolved = await fs.realpath(file);
+  if (!isInsideDocsRoot(resolved)) throw new Error("Map outside docs root");
+  return fs.readFile(resolved, "utf8");
+}
+
 async function readMapJson(mapPath: string): Promise<MapJsonItem[] | null> {
   try {
-    const content = await fs.readFile(mapPath, "utf8");
+    const content = await readMapFile(mapPath);
     const data = JSON.parse(content);
 
     if (!Array.isArray(data)) {
@@ -167,186 +180,173 @@ async function readMapJson(mapPath: string): Promise<MapJsonItem[] | null> {
   }
 }
 
-function createGroupName(item: MapJsonItem) {
-  return item.file ?? `__group__${item.order}_${item.title}`;
+// 只并行探测同一层的文件。按 map 顺序组装树，保证导航和搜索同分排序一致。
+async function inspectFile(dir: string, file?: string) {
+  if (!file) return null;
+  const candidate = path.resolve(dir, file);
+  if (!isInsideDocsRoot(candidate)) return null;
+  try {
+    const filePath = await fs.realpath(candidate);
+    if (!isInsideDocsRoot(filePath)) return null;
+    const stat = await fs.stat(filePath, { bigint: true });
+    return { filePath, stat };
+  } catch {
+    return null;
+  }
 }
 
-async function buildSidebarNodesFromMap(
-  items: MapJsonItem[],
-  context: BuildMapContext
-): Promise<SidebarNode[]> {
-  const sidebarNodes: SidebarNode[] = [];
-  const sortedItems = [...items].sort((a, b) => a.order - b.order);
-
-  for (const item of sortedItems) {
-    if (item.children?.length) {
-      const children = await buildSidebarNodesFromMap(item.children, context);
-
-      if (children.length > 0) {
-        sidebarNodes.push({
-          type: "group",
-          name: createGroupName(item),
-          displayName: item.title,
-          order: item.order,
-          children,
-        });
-      }
-
-      continue;
-    }
-
-    if (!item.file) {
-      continue;
-    }
-
-    // 文件名白名单 + 根目录边界双重校验：file 来自 map.json，必须限制在 docs 根内。
-    // 与 docs-asset.ts 的静态资源入口保持同一套校验策略。
-    const candidate = path.resolve(context.currentDirPath, item.file);
-    if (!isSafeMapFile(item.file) || !isInsideDocsRoot(candidate)) {
-      console.warn(`Unsafe doc path rejected: ${item.file}`);
-      continue;
-    }
-
-    let filePath: string;
-    try {
-      // realpath 后再校验一次，挡住指向 docs 外部的软链接
-      filePath = await fs.realpath(candidate);
-    } catch {
-      continue;
-    }
-    if (!isInsideDocsRoot(filePath)) {
-      console.warn(`Unsafe doc path rejected (symlink): ${item.file}`);
-      continue;
-    }
-
-    try {
-      const stat = await fs.stat(filePath);
-
-      if (stat.isDirectory()) {
-        const subMapPath = path.join(filePath, "map.json");
-        const subMapData = await readMapJson(subMapPath);
-
-        if (!subMapData) {
-          console.warn(`No map.json found for directory: ${filePath}`);
-          continue;
-        }
-
-        const children = await buildSidebarNodesFromMap(subMapData, {
-          ...context,
-          currentDirPath: filePath,
-          currentSlugSegments: [...context.currentSlugSegments, item.file],
-        });
-
-        if (children.length > 0) {
-          sidebarNodes.push({
-            type: "group",
-            name: item.file,
-            displayName: item.title,
-            order: item.order,
-            children,
-          });
-        }
-
+async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapContext) {
+  const nodes: SidebarNode[] = [];
+  const sorted = [...items].sort((a, b) => a.order - b.order);
+  for (let i = 0; i < sorted.length; i += 16) {
+    const batch = sorted.slice(i, i + 16);
+    const files = await Promise.all(batch.map((item) =>
+      inspectFile(ctx.currentDirPath, item.children ? undefined : item.file)));
+    for (const [index, item] of batch.entries()) {
+      const name = item.file ?? `__group__${item.order}_${item.title}`;
+      const node = { name, displayName: item.title, order: item.order };
+      if (item.children) {
+        const children = await buildSidebarNodesFromMap(item.children, ctx);
+        if (children.length) nodes.push({ ...node, type: "group", children });
         continue;
       }
-
-      const content = await fs.readFile(filePath, "utf8");
-      const parsed = matter(content);
-      const slug = [...context.currentSlugSegments, item.file.replace(/\.md$/i, "")].join("/");
-      const urlPath = `/${context.locale}/${context.moduleId}/${slug}`;
-
-      context.sequence.value += 1;
-      context.docs.push({
-        moduleId: context.moduleId,
-        locale: context.locale,
-        displayName: item.title,
-        urlPath,
-        contentRaw: content,
-        frontmatter: parsed.data,
-        fileName: item.file,
-        order: context.sequence.value,
-        filePath,
-      });
-
-      sidebarNodes.push({
-        type: "doc",
-        name: item.file,
-        displayName: item.title,
-        urlPath,
-        order: item.order,
-      });
-    } catch {
-      console.warn(`File not found: ${filePath}`);
+      const file = files[index];
+      if (!file || !item.file) continue;
+      const { filePath, stat } = file;
+      if (stat.isDirectory()) {
+        if (ctx.ancestors.has(filePath)) continue;
+        const subMap = await readMapJson(path.join(filePath, "map.json"));
+        if (!subMap) continue;
+        const children = await buildSidebarNodesFromMap(subMap, {
+          ...ctx,
+          currentDirPath: filePath,
+          currentSlugSegments: [...ctx.currentSlugSegments, item.file],
+          ancestors: new Set(ctx.ancestors).add(filePath),
+        });
+        if (children.length) nodes.push({ ...node, type: "group", children });
+      } else if (stat.isFile()) {
+        const slug = [...ctx.currentSlugSegments, item.file.replace(/\.md$/i, "")].join("/");
+        const urlPath = `/${ctx.locale}/${ctx.moduleId}/${slug}`;
+        ctx.docs.push({
+          moduleId: ctx.moduleId, locale: ctx.locale, displayName: item.title, urlPath,
+          fileName: item.file, filePath, order: ctx.docs.length + 1, mtime: stat.mtime,
+          version: [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":"),
+        });
+        nodes.push({ ...node, type: "doc", urlPath });
+      }
     }
   }
-
-  return sidebarNodes;
+  return nodes;
 }
 
-export async function getModuleContent(moduleId: string, locale: string) {
-  // moduleId 来自 URL 动态段，直接参与 path.join 会退化成目录穿越（../ 可以跳出 docs 根）。
-  // 模块名只可能是 map.json 里登记的目录名，先卡一遍形态再做任何 IO。
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(moduleId)) {
-    return null;
+// 不跨请求缓存发布状态和目录树。只接受本次根目录表中的模块。
+export const getModuleContent = cache(async (moduleId: string, locale: string) => {
+  const meta = (await listModules()).find((item) => item.id === moduleId);
+  return meta ? loadDirectory(meta, locale) : null;
+});
+
+async function loadDirectory(moduleMeta: ModuleMeta, locale: string) {
+  const moduleId = moduleMeta.id;
+  if (!MODULE_ID_PATTERN.test(moduleId)) return null;
+  const dir = path.join(docsRoot, moduleId);
+  const items = await readMapJson(path.join(dir, "map.json"));
+  if (!items) return null;
+  const docs: DocRef[] = [];
+  const sidebarTree = await buildSidebarNodesFromMap(items, {
+    moduleId, locale, currentDirPath: dir, currentSlugSegments: [], docs,
+    ancestors: new Set([dir]),
+  });
+  return { moduleMeta, sidebarTree, docs };
+}
+
+export async function* publishedDirectories(locale: string, sorted = false) {
+  const modules = await listModules();
+  for (const meta of sorted ? [...modules].sort((a, b) => a.order - b.order) : modules) {
+    const directory = await loadDirectory(meta, locale);
+    if (directory) yield directory;
   }
+}
 
-  const modulePath = path.join(docsRoot, moduleId);
-  const moduleMapPath = path.join(modulePath, "map.json");
+interface MetadataEntry { version: string; data: DocMetadata }
+const globalDocs = globalThis as typeof globalThis & { __maomiMetadata?: Map<string, MetadataEntry> };
+const metadata = (globalDocs.__maomiMetadata ??= new Map<string, MetadataEntry>());
+const MAX_METADATA = 4096;
 
+function describe(doc: DocRef, raw: string): DocMetadata {
+  // gray-matter 在未传 options 时会永久缓存每个不同版本的全文。
+  const { title, updatedAt } = raw.startsWith("---") || raw.startsWith("\uFEFF---")
+    ? matter(raw, {}).data : {};
+  // 拷贝短字符串，避免 V8 的切片引用整篇 Markdown。
+  const summary = Buffer.from(extractDocSummary(raw)).toString();
+  const data = {
+    frontmatter: {
+      ...(typeof title === "string" && { title }),
+      ...(typeof updatedAt === "string" && { updatedAt }),
+    },
+    summary,
+    shortSummary: truncateSummary(summary, 80),
+  };
+  if (!metadata.has(doc.filePath) && metadata.size >= MAX_METADATA) {
+    const oldest = metadata.keys().next().value;
+    if (oldest) metadata.delete(oldest);
+  }
+  metadata.set(doc.filePath, { version: doc.version, data });
+  return data;
+}
+
+export async function readDocument(doc: DocRef): Promise<DocItem | null> {
   try {
-    const moduleMeta = (await listModules()).find((m) => m.id === moduleId);
-    if (!moduleMeta) return null;
-    const mapData = await readMapJson(moduleMapPath);
-
-    if (!mapData) {
-      console.error(`No map.json found for module: ${moduleId}`);
-      return null;
-    }
-
-    const docs: DocItem[] = [];
-    const sequence = { value: 0 };
-    const sidebarTree = await buildSidebarNodesFromMap(mapData, {
-      moduleId,
-      locale,
-      currentDirPath: modulePath,
-      currentSlugSegments: [],
-      docs,
-      sequence,
-    });
-
-    docs.sort((a, b) => a.order - b.order);
-
-    return {
-      moduleMeta,
-      sidebarTree,
-      docs,
-    };
-  } catch (error) {
-    console.error("Error loading module:", error);
+    // 目录扫描和正文读取之间挂载内容可能已替换，重新确认目标。
+    const target = await fs.realpath(doc.filePath);
+    if (target !== doc.filePath || !isInsideDocsRoot(target)) return null;
+    const contentRaw = await fs.readFile(target, "utf8");
+    return { ...doc, ...describe(doc, contentRaw), contentRaw };
+  } catch {
     return null;
   }
+}
+
+export async function getDocMetadata(doc: DocRef): Promise<DocMetadata | null> {
+  const cached = metadata.get(doc.filePath);
+  if (cached?.version === doc.version) return cached.data;
+  const loaded = await readDocument(doc);
+  if (!loaded) return null;
+  const { frontmatter, summary, shortSummary } = loaded;
+  return { frontmatter, summary, shortSummary };
+}
+
+export function documentDirectory(filePath: string) {
+  return path.relative(docsRoot, path.dirname(filePath)).split(path.sep).join("/");
+}
+
+async function navigationLink(ref?: DocRef) {
+  if (!ref) return null;
+  const meta = await getDocMetadata(ref);
+  return meta ? { title: meta.frontmatter.title ?? ref.displayName, urlPath: ref.urlPath } : null;
+}
+
+// 用规范化后的字符串作缓存键，避免 metadata 和页面各自的 slug 数组导致未命中。
+export const loadDocPage = cache(async (locale: string, moduleId: string, slug?: string) => {
+  const directory = await getModuleContent(moduleId, locale);
+  if (!directory) return null;
+  const { docs, moduleMeta, sidebarTree } = directory;
+  const ref = slug === undefined
+    ? docs.find((d) => d.fileName.toLowerCase() === "readme.md") ?? docs[0]
+    : docs.find((d) => d.urlPath === `/${locale}/${moduleId}/${slug}`);
+  const doc = ref ? await readDocument(ref) : null;
+  return { doc, moduleMeta, sidebarTree };
+});
+
+export async function getNeighbors(doc: DocItem) {
+  const directory = await getModuleContent(doc.moduleId, doc.locale);
+  const [prev, next] = await Promise.all([
+    navigationLink(directory?.docs[doc.order - 2]),
+    navigationLink(directory?.docs[doc.order]),
+  ]);
+  return { prev, next };
 }
 
 export async function getDocBySlug(locale: string, moduleId: string, slug: string[]) {
-  const content = await getModuleContent(moduleId, locale);
-  if (!content) return null;
-
-  const normalizedSlug = normalizeSlugForLookup(slug);
-  return content.docs.find((doc) => doc.urlPath === `/${locale}/${moduleId}/${normalizedSlug}`) ?? null;
-}
-
-// 获取 README.md 或第一个文档
-export async function getReadmeDoc(moduleId: string, locale: string): Promise<DocItem | null> {
-  const content = await getModuleContent(moduleId, locale);
-  if (!content) return null;
-
-  // 优先找 README.md
-  let readme = content.docs.find((doc) => doc.fileName.toLowerCase() === "readme.md");
-
-  // 如果没有 README.md，找第一个文件
-  if (!readme && content.docs.length > 0) {
-    readme = content.docs[0];
-  }
-
-  return readme ?? null;
+  const page = await loadDocPage(locale, moduleId, normalizeSlugForLookup(slug));
+  return page?.doc ?? null;
 }

@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StructuredData, buildArticleSchema } from "@/components/structured-data";
-import { ArticleStats } from "@/components/article-stats";
+import { ServerArticleStats } from "@/components/server-article-stats";
 import { DocContent } from "@/components/doc-content";
 import { Sidebar } from "@/components/sidebar";
-import { getModuleContent, getReadmeDoc, listModules } from "@/lib/docs";
-import { extractDocSummary } from "@/lib/doc-summary";
+import { loadDocPage, documentDirectory } from "@/lib/docs";
 import { getSiteConfig, isSupportedLocale } from "@/lib/site-config";
-import { getAbsoluteUrl, getSiteUrl, isSiteUrlConfigured } from "@/lib/site-url";
+import { getAbsoluteUrl, getSiteUrl } from "@/lib/site-url";
 import { startsWithMarkdownHeading } from "@/lib/markdown";
-import { getStats } from "@/lib/stats-store";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +22,9 @@ export async function generateMetadata({
     return {};
   }
 
-  const [content, readmeDoc, moduleMeta, siteConfig, absoluteUrl] =
+  const [content, siteConfig, absoluteUrl] =
     await Promise.all([
-      getModuleContent(moduleId, locale),
-      getReadmeDoc(moduleId, locale),
-      listModules(),
+      loadDocPage(locale, moduleId),
       getSiteConfig(),
       getAbsoluteUrl(`/${locale}/${moduleId}`),
     ]);
@@ -37,10 +33,10 @@ export async function generateMetadata({
     return {};
   }
 
-  const meta = moduleMeta.find((m) => m.id === moduleId);
+  const { moduleMeta: meta, doc: readmeDoc } = content;
   const title = meta?.title ?? moduleId;
   const description =
-    (readmeDoc ? extractDocSummary(readmeDoc.contentRaw) : "") ||
+    readmeDoc?.summary ||
     meta?.description ||
     siteConfig.description;
 
@@ -77,27 +73,26 @@ export default async function ModulePage({
     notFound();
   }
 
-  const content = await getModuleContent(moduleId, locale);
+  const content = await loadDocPage(locale, moduleId);
   if (!content) {
     notFound();
   }
 
-  const readmeDoc = await getReadmeDoc(moduleId, locale);
+  const readmeDoc = content.doc;
 
   const moduleRootPath = `/${locale}/${moduleId}`;
 
   // 结构化数据
-  const [siteConfig, siteUrl, configured] = await Promise.all([
+  const [siteConfig, siteUrl] = await Promise.all([
     getSiteConfig(),
     getSiteUrl(),
-    isSiteUrlConfigured(),
   ]);
-  const articleSchema = configured
+  const articleSchema = siteUrl
     ? buildArticleSchema({
         title:
           readmeDoc?.frontmatter.title || content.moduleMeta.title,
         description:
-          (readmeDoc ? extractDocSummary(readmeDoc.contentRaw) : "") ||
+          readmeDoc?.summary ||
           content.moduleMeta.description ||
           "",
         url: `${siteUrl}${moduleRootPath}`,
@@ -114,9 +109,6 @@ export default async function ModulePage({
   if (readmeDoc) {
     const showPageTitle = !startsWithMarkdownHeading(readmeDoc.contentRaw);
 
-    // 阅读量：服务端只读取统计用于首屏渲染；阅读量由客户端组件挂载时上报。
-    const articleStats = await getStats(readmeDoc.urlPath);
-
     return (
       <div className="flex w-full">
         {articleSchema && <StructuredData data={articleSchema} />}
@@ -129,15 +121,11 @@ export default async function ModulePage({
               </h1>
             )}
             <div className="mb-6">
-              <ArticleStats
-                docPath={readmeDoc.urlPath}
-                initialViews={articleStats.view}
-                initialLikes={articleStats.like}
-              />
+              <ServerArticleStats docPath={readmeDoc.urlPath} />
             </div>
             <DocContent
               content={readmeDoc.contentRaw}
-              filePath={readmeDoc.filePath}
+              directory={documentDirectory(readmeDoc.filePath)}
               currentPath={moduleRootPath}
             />
           </div>

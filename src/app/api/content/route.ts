@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { formatDocContent, resolveDoc } from "@/lib/docs-api";
+import { readDoc } from "@/lib/docs-api";
 import {
   checkDocsApiRateLimit,
   createRateLimitHeaders,
   extractClientIp,
-  runDocReadTask,
   ServerBusyError,
 } from "@/lib/server-protection";
 
@@ -37,9 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const doc = await runDocReadTask(() =>
-      resolveDoc({ path, moduleId, slug, locale }),
-    );
+    const doc = await readDoc({ path, moduleId, slug, locale });
 
     if (!doc) {
       return NextResponse.json(
@@ -48,7 +45,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(formatDocContent(doc), {
+    return NextResponse.json(doc, {
       headers: createRateLimitHeaders(rateLimit),
     });
   } catch (error) {

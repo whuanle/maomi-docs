@@ -1,16 +1,14 @@
 import crypto from "node:crypto";
 import { MCP_PROTOCOL_VERSION } from "@/lib/api-guide";
 import { NextRequest, NextResponse } from "next/server";
-import { buildDocCatalogIndex, formatDocContent, resolveDoc } from "@/lib/docs-api";
-import { sanitizeLocale, searchDocs } from "@/lib/search";
+import { listCatalog, readDoc } from "@/lib/docs-api";
+import { MAX_QUERY_LENGTH, MCP_SEARCH_LIMIT, sanitizeLocale, searchLimit, SEARCH_PAGE_SIZE } from "@/contracts/docs";
 import {
   checkMcpRateLimit,
   createRateLimitHeaders,
   extractClientIp,
   readJsonBody,
   RequestBodyTooLargeError,
-  runDocReadTask,
-  runSearchTask,
   ServerBusyError,
 } from "@/lib/server-protection";
 
@@ -137,7 +135,7 @@ export async function POST(request: NextRequest) {
           rateLimitHeaders,
         );
       case "tools/call":
-        return await handleToolCall(requestId, body.params, rateLimitHeaders);
+        return await handleToolCall(requestId, body.params, rateLimitHeaders, request.signal);
       default:
         return createJsonRpcErrorResponse(
           requestId,
@@ -149,6 +147,7 @@ export async function POST(request: NextRequest) {
         );
     }
   } catch (error) {
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
     if (error instanceof ServerBusyError) {
       return createJsonRpcErrorResponse(
         requestId,
@@ -186,6 +185,7 @@ async function handleToolCall(
   requestId: string | number | null,
   params: unknown,
   rateLimitHeaders: Record<string, string>,
+  signal: AbortSignal,
 ) {
   const toolCall =
     params && typeof params === "object" && !Array.isArray(params)
@@ -213,7 +213,7 @@ async function handleToolCall(
 
   switch (name) {
     case SEARCH_TOOL_NAME:
-      return handleSearchTool(requestId, rawArguments, rateLimitHeaders);
+      return handleSearchTool(requestId, rawArguments, rateLimitHeaders, signal);
     case LIST_MODULES_TOOL_NAME:
       return handleListModulesTool(requestId, rawArguments, rateLimitHeaders);
     case GET_DOC_TOOL_NAME:
@@ -235,12 +235,12 @@ async function handleSearchTool(
   requestId: string | number | null,
   args: Record<string, unknown>,
   rateLimitHeaders: Record<string, string>,
+  signal: AbortSignal,
 ) {
   const query = typeof args.query === "string" ? args.query.trim() : "";
   // locale 用于生成搜索结果的文档路径。
   const locale = sanitizeLocale(args.locale);
-  const limitValue = typeof args.limit === "number" ? args.limit : Number(args.limit);
-  const limit = Number.isFinite(limitValue) ? Math.min(Math.max(Math.trunc(limitValue), 1), 20) : 8;
+  const limit = searchLimit(args.limit, MCP_SEARCH_LIMIT);
 
   if (!query) {
     return createJsonRpcErrorResponse(
@@ -253,7 +253,7 @@ async function handleSearchTool(
     );
   }
 
-  if (query.length > 200) {
+  if (query.length > MAX_QUERY_LENGTH) {
     return createJsonRpcErrorResponse(
       requestId,
       -32602,
@@ -264,7 +264,8 @@ async function handleSearchTool(
     );
   }
 
-  const results = await runSearchTask(() => searchDocs({ query, locale, limit }));
+  const { searchDocs } = await import("@/lib/search");
+  const results = await searchDocs({ query, locale, limit, signal });
 
   return createToolResultResponse(
     requestId,
@@ -279,7 +280,7 @@ async function handleListModulesTool(
   rateLimitHeaders: Record<string, string>,
 ) {
   const locale = sanitizeLocale(args.locale);
-  const catalog = await runDocReadTask(() => buildDocCatalogIndex(locale));
+  const catalog = await listCatalog(locale);
   return createToolResultResponse(requestId, catalog, rateLimitHeaders);
 }
 
@@ -288,14 +289,7 @@ async function handleGetDocTool(
   args: Record<string, unknown>,
   rateLimitHeaders: Record<string, string>,
 ) {
-  const doc = await runDocReadTask(() =>
-    resolveDoc({
-      path: args.path,
-      moduleId: args.moduleId,
-      slug: args.slug,
-      locale: args.locale,
-    }),
-  );
+  const doc = await readDoc(args);
 
   if (!doc) {
     return createJsonRpcErrorResponse(
@@ -308,7 +302,7 @@ async function handleGetDocTool(
     );
   }
 
-  return createToolResultResponse(requestId, formatDocContent(doc), rateLimitHeaders);
+  return createToolResultResponse(requestId, doc, rateLimitHeaders);
 }
 
 function createToolResultResponse(
@@ -379,6 +373,7 @@ function createSearchToolDefinition() {
         query: {
           type: "string",
           description: "Keyword or phrase to search for.",
+          maxLength: MAX_QUERY_LENGTH,
         },
         locale: {
           type: "string",
@@ -387,10 +382,10 @@ function createSearchToolDefinition() {
         },
         limit: {
           type: "integer",
-          description: "Maximum number of results to return, 1-20.",
+          description: "Maximum number of results to return.",
           minimum: 1,
-          maximum: 20,
-          default: 8,
+          maximum: SEARCH_PAGE_SIZE,
+          default: MCP_SEARCH_LIMIT,
         },
       },
       required: ["query"],
