@@ -26,7 +26,7 @@ import {
 // 默认仍放在 docs/.stats 下，保持单机/开发环境零配置。
 const statsRoot = process.env.STATS_DIR
   ? path.resolve(process.env.STATS_DIR)
-  : path.join(process.cwd(), "docs", ".stats");
+  : path.join(/* turbopackIgnore: true */ process.cwd(), "docs", ".stats");
 const dbPath = path.join(statsRoot, "stats.duckdb");
 const legacyJsonPath = path.join(statsRoot, "stats.json");
 

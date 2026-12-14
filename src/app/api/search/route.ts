@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sanitizeLocale, searchDocs } from "@/lib/search";
+import { sanitizeLocale, searchDocsPage } from "@/lib/search";
 import {
   checkSearchRateLimit,
   createRateLimitHeaders,
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const rateLimit = checkSearchRateLimit(clientIp);
 
   if (!query) {
-    return NextResponse.json({ results: [] });
+    return NextResponse.json({ results: [], total: 0 });
   }
 
   if (query.length > MAX_QUERY_LENGTH) {
@@ -39,16 +39,17 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const results = await runSearchTask(() =>
-      searchDocs({
+    const page = await runSearchTask(() =>
+      searchDocsPage({
         query,
         locale,
+        offset: Number(searchParams.get("offset")),
         limit: 20,
       }),
     );
 
     return NextResponse.json(
-      { results },
+      page,
       {
         headers: createRateLimitHeaders(rateLimit),
       },

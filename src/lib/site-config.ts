@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { unstable_noStore } from "next/cache";
+import type { HeaderGroup } from "./header-navigation";
 
 export interface SiteLink {
   label: string;
@@ -25,6 +26,7 @@ export interface SiteConfig {
   url?: string;
   author?: string;
   keywords?: string[];
+  headerGroups: HeaderGroup[];
   headerLinks: SiteLink[];
   footerLinks: SiteLink[];
   beian: SiteBeian;
@@ -37,6 +39,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   url: undefined,
   author: undefined,
   keywords: undefined,
+  headerGroups: [],
   headerLinks: [],
   footerLinks: [],
   beian: {
@@ -89,9 +92,10 @@ async function resolveCustomHeadHtml(
   const parts: string[] = [];
 
   if (filePath) {
+    // 文件名由运行时配置指定。避免构建时遍历整个工作区，包括正在写入的 DuckDB 日志。
     const resolvedPath = path.isAbsolute(filePath)
       ? filePath
-      : path.join(process.cwd(), filePath);
+      : path.join(/* turbopackIgnore: true */ process.cwd(), filePath);
 
     try {
       const fileHtml = (await fs.readFile(resolvedPath, "utf8")).trim();
@@ -143,6 +147,17 @@ function normalizeLinks(value: unknown): SiteLink[] {
   return value
     .map((item) => normalizeLink(item))
     .filter((item): item is SiteLink => item !== null);
+}
+
+function normalizeHeaderGroups(value: unknown): HeaderGroup[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((group) => {
+    const label = normalizeText(group?.label);
+    if (!label || !Array.isArray(group.modules)) return [];
+    const modules: string[] = group.modules.map(normalizeText).filter(Boolean);
+    const labels = Object.fromEntries(modules.map((id) => [id, normalizeText(group.labels?.[id])]));
+    return [{ label, modules, labels, description: normalizeText(group.description) }];
+  });
 }
 
 function normalizeKeywords(value: unknown): string[] | undefined {
@@ -200,6 +215,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
       url,
       author,
       keywords,
+      headerGroups: normalizeHeaderGroups(parsed.headerGroups),
       headerLinks: normalizeLinks(parsed.headerLinks),
       footerLinks: normalizeLinks(parsed.footerLinks),
       beian: {

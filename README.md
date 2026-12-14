@@ -56,7 +56,7 @@ location / {
 如果你确实需要允许其它站点引用文档图片，可以额外设置环境变量 `ALLOWED_HOTLINK_ORIGINS`，多个来源用逗号分隔，例如：
 
 ```bash
-ALLOWED_HOTLINK_ORIGINS=https://www.whuanle.cn,https://anyai.wiki
+ALLOWED_HOTLINK_ORIGINS=https://www.whuanle.cn,https://example.com
 ```
 
 
@@ -155,6 +155,7 @@ your-doc-site/
 
 - `title`：站点名称
 - `description`：站点描述，用于页面元信息
+- `headerGroups`：将多个文档模块合并为一个顶部下拉菜单
 - `headerLinks`：顶部右侧链接
 - `footerLinks`：底部链接
 - `beian`：备案信息
@@ -169,6 +170,28 @@ your-doc-site/
 - `newTab`：可选，是否在新标签页打开
 
 
+
+### 顶部导航分组
+
+在 `config/site.json` 中配置 `headerGroups`，每组的 `label` 是菜单名，`modules` 按下拉菜单的显示顺序填写 `docs/map.json` 中的 `directory`。
+
+每组还可以用 `labels` 给子菜单设置简称，例如 `"labels": { "maomi_runtime": "模型运行时" }`。文档页和搜索结果仍使用原始模块名。
+
+```json
+{
+  "headerGroups": [
+    {
+      "label": "C#",
+      "description": "通过 C# 示例学习多线程、反射、表达式树和深度学习。",
+      "modules": ["threads", "csharp_reflect", "cs_expression", "cs_pytorch"]
+    }
+  ]
+}
+```
+
+分组占用原导航中最靠前的成员位置，不改变文档地址和侧栏。可在数组中继续添加分组。不存在的模块会跳过，同一模块只归入第一个有效分组。少于两个有效成员的分组不生效。删除该字段或设为 `[]` 即可恢复平铺导航。
+
+鼠标悬停或键盘聚焦时，顶栏和下拉菜单中的模块会显示 `docs/map.json` 里的 `description`。分组按钮使用上例中的 `description`，留空时列出组内模块名。按 Esc 可关闭介绍。
 
 ### 首页内容 `config/index.mdx`
 
@@ -212,7 +235,7 @@ your-doc-site/
 - `directory`：模块目录名，必须和 `docs/` 下的实际文件夹一致
 - `title`：顶部导航显示名称
 - `order`：排序值，数字越小越靠前
-- `description`：可选，预留的模块元信息
+- `description`：可选，顶部菜单悬停时显示的模块介绍，留空时不显示提示
 - `icon`：可选，预留的模块元信息
 
 
@@ -452,7 +475,11 @@ POST /mcp
 
 此外还提供 REST 接口 `GET /api/catalog`（文档目录）、`GET /api/content`（正文）、`GET /api/search`（搜索）。
 
-完整的客户端配置示例、参数说明与限流配置见站点文档模块「API 与 MCP」：`docs/api/README.md`（页面 `/zh/api`）。
+站内搜索和 MCP 只收录 `docs/map.json` 及各级目录中已发布的文档。搜索范围包括模块、分组、标题、正文和代码示例。多个关键词需要同时命中，可以输入 `Kafka消费者` 或 `Kafka 消费者`。请求 `GET /api/search?q=C%23&locale=zh&offset=0` 可搜索 `C#`，响应中的 `total` 是匹配总数，`results` 每次最多返回 20 篇，下一次将 `offset` 设为已收到的篇数。
+
+搜索缓存使用独立的 `$STATS_DIR/search.duckdb`，本地默认路径为 `docs/.stats/search.duckdb`。进程首次搜索及缓存到期后的首次搜索会读取目录和原文，校验内容摘要。只有文档、目录或索引版本变化时才重建正文缓存和双字符倒排索引。磁盘缓存无法打开时使用进程内 DuckDB。可运行 `npx tsx --test tests/search.test.ts` 验证搜索和索引刷新。
+
+点击右上角 **API** 打开系统内置的「API 与 MCP」页面（`/zh/api`）。页面会根据访问地址生成 Host、MCP 配置和请求示例，保留协议和端口。启用 MCP 鉴权时，示例只显示令牌占位符。该页面独立于文档卷，`api` 为保留模块名，旧版目录中的同名模块会自动忽略。
 
 最小初始化请求示例：
 
@@ -490,7 +517,7 @@ http://your-host/mcp
 
 - 按客户端 IP 固定窗口限流（各接口独立限流桶）
 - 搜索任务全局并发上限
-- 搜索索引内存缓存 + locale 白名单 + 缓存桶数量上限（防止任意 locale 撑爆内存）
+- 搜索索引由所有语言路径共享，合并并发刷新请求
 - JSON 请求体读取带体积上限（先看 Content-Length，再流式二次校验）
 - 图片/音视频 Referer/Origin 防盗链
 - 可选 Bearer Token 鉴权
@@ -507,7 +534,7 @@ http://your-host/mcp
 | `SEARCH_RATE_LIMIT_WINDOW_MS` | 普通搜索接口限流窗口 | `60000` |
 | `SEARCH_RATE_LIMIT_MAX_REQUESTS` | 每个 IP 在窗口内最大搜索请求数 | `90` |
 | `SEARCH_MAX_CONCURRENT_REQUESTS` | 搜索最大并发数 | `4` |
-| `SEARCH_INDEX_TTL_MS` | 搜索索引缓存时长 | `300000` |
+| `SEARCH_INDEX_TTL_MS` | 搜索索引重新校验间隔（毫秒） | `300000` |
 | `DOCS_API_RATE_LIMIT_WINDOW_MS` | `/api/catalog`、`/api/content` 共享限流窗口 | `60000` |
 | `DOCS_API_RATE_LIMIT_MAX_REQUESTS` | 每 IP 每窗口最大文档接口请求数 | `60` |
 | `DOCS_MAX_CONCURRENT_READS` | 文档读取全局并发上限 | `4` |
@@ -528,7 +555,7 @@ http://your-host/mcp
 | `src/lib/server-protection.ts` | 按 IP 固定窗口限流（MCP / 搜索 / 统计 / llms 各自独立）、搜索全局并发上限、请求体流式读取上限、从 XFF 右侧取 IP 防伪造、恒定时间 Token 比较 |
 | `src/lib/hotlink.ts`、`src/app/api/docs/[...path]/route.ts` | 图片/音视频 Referer/Origin 防盗链；`Origin: null` 与非法 Referer 拦截；403 响应 `no-store` |
 | `src/lib/docs-asset.ts` | 路径穿越、扩展名白名单、软链 realpath 边界校验、隐藏目录拒绝、超大文件上限 |
-| `src/lib/search.ts` | locale 白名单、索引缓存桶数量上限与过期清理、单文档/结果数量上限 |
+| `src/lib/search.ts`、`src/lib/search-index.ts` | locale 格式校验、单页结果上限、DuckDB 参数化查询和索引刷新 |
 | `src/app/llms.txt`、`src/app/llms-full.txt` | 全量导出接口按 IP 限流，正文截断上限 |
 | `src/app/api/stats/route.ts` | 请求体 4KB 上限、docPath/visitorId 形态校验、去重键哈希化 |
 

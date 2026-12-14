@@ -1,19 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-
-interface SearchResult {
-  title: string;
-  path: string;
-  module: string;
-}
+import type { SearchResultItem } from "@/lib/search";
+import { searchTerms } from "@/lib/search-terms";
 
 export function GlobalSearch({ locale }: { locale: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -28,29 +22,6 @@ export function GlobalSearch({ locale }: { locale: string }) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  const performSearch = useCallback(async (searchQuery: string) => {
-    if (!searchQuery.trim()) {
-      setResults([]);
-      return;
-    }
-    setIsLoading(true);
-    
-    try {
-      const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&locale=${locale}`);
-      const data = await response.json();
-      setResults(data.results || []);
-    } catch {
-      setResults([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [locale]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => performSearch(query), 300);
-    return () => clearTimeout(timer);
-  }, [query, performSearch]);
 
   return (
     <div data-header-tool="search" className="relative shrink-0">
@@ -73,7 +44,7 @@ export function GlobalSearch({ locale }: { locale: string }) {
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] px-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] px-4 whitespace-normal">
           <div className="absolute inset-0 bg-black/30" onClick={() => setIsOpen(false)} />
           <div className="relative w-full max-w-xl bg-[var(--bg-primary)] rounded-lg shadow-xl border border-[var(--border-default)] overflow-hidden">
             <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-default)]">
@@ -85,7 +56,8 @@ export function GlobalSearch({ locale }: { locale: string }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="搜索文档..."
-                className="flex-1 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+                maxLength={200}
+                className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
                 autoFocus
               />
               <button
@@ -96,30 +68,125 @@ export function GlobalSearch({ locale }: { locale: string }) {
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto">
-              {isLoading ? (
-                <div className="p-8 text-center text-[var(--text-muted)]">搜索中...</div>
-              ) : results.length > 0 ? (
-                <ul className="py-2">
-                  {results.map((result, idx) => (
-                    <li key={idx}>
-                      <Link
-                        href={result.path}
-                        onClick={() => setIsOpen(false)}
-                        className="flex flex-col px-4 py-2 hover:bg-[var(--bg-hover)] transition-colors"
-                      >
-                        <span className="font-medium text-[var(--text-primary)]">{result.title}</span>
-                        <span className="text-sm text-[var(--text-muted)]">{result.module}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : query ? (
-                <div className="p-8 text-center text-[var(--text-muted)]">未找到相关文档</div>
-              ) : null}
-            </div>
+            {query.trim() && (
+              <SearchResults
+                key={locale + "/" + query.trim()}
+                query={query.trim()}
+                locale={locale}
+                onSelect={() => setIsOpen(false)}
+              />
+            )}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function SearchResults({ query, locale, onSelect }: {
+  query: string;
+  locale: string;
+  onSelect: () => void;
+}) {
+  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ q: query, locale, offset: String(offset) });
+        const response = await fetch(`/api/search?${params}`, { signal });
+        if (!response.ok) {
+          if (!signal.aborted) {
+            setError(response.status === 429 ? "搜索过于频繁，请稍后再试" : "搜索服务暂时不可用，请稍后再试");
+          }
+          return;
+        }
+        const data = await response.json();
+        if (signal.aborted) return;
+        setResults((previous) => [...previous, ...data.results]);
+        setTotal(data.total);
+      } catch {
+        if (!signal.aborted) setError("搜索失败，请检查网络后重试");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }, offset ? 0 : 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, locale, offset, attempt]);
+
+  const pattern = searchTerms(query)
+    .sort((a, b) => b.length - a.length)
+    .map((term) => term.replace(/[.*+?^$()|[\]\\]/g, "\\$&"))
+    .join("|");
+  const highlight = new RegExp("(" + pattern + ")", "gi");
+
+  return (
+    <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
+      {results.length > 0 && (
+        <>
+          <p className="px-4 pt-3 text-xs text-[var(--text-muted)]">共 {total} 篇文档</p>
+          <ul className="py-2">
+            {results.map((result) => (
+              <li key={result.path}>
+                <Link
+                  href={result.path}
+                  onClick={onSelect}
+                  prefetch={false}
+                  className="block px-4 py-3 hover:bg-[var(--bg-hover)] transition-colors"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium break-words min-w-0 text-[var(--text-primary)]">{result.title}</span>
+                    <span className="shrink-0 text-xs text-[var(--text-muted)]">{result.module}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-[var(--text-secondary)] [overflow-wrap:anywhere]">
+                    {result.snippet.split(highlight).map((part, i) => i % 2 === 0 ? part : (
+                      <mark key={i} className="bg-[var(--accent-100)] text-[var(--accent-700)]">{part}</mark>
+                    ))}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {loading || error || !results.length ? (
+        <div className="p-6 text-center text-sm text-[var(--text-muted)]">
+          {loading ? "搜索中..." : error || "未找到相关文档"}
+          {error && (
+            <button
+              type="button"
+              className="ml-2 text-[var(--accent-700)]"
+              onClick={() => {
+                setError("");
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              重试
+            </button>
+          )}
+        </div>
+      ) : results.length < total && (
+        <button
+          type="button"
+          className="w-full py-3 text-sm text-[var(--accent-700)] hover:bg-[var(--bg-hover)]"
+          onClick={() => {
+            setLoading(true);
+            setOffset(results.length);
+          }}
+        >
+          加载更多（{results.length} / {total}）
+        </button>
       )}
     </div>
   );

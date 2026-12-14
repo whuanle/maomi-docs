@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { listModules } from "@/lib/docs";
+import { buildHeaderNavigation } from "@/lib/header-navigation";
 import { getSiteConfig, isSupportedLocale } from "@/lib/site-config";
 
 export default async function LocaleLayout({
@@ -28,7 +29,7 @@ export default async function LocaleLayout({
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)]">
       <SiteHeader
         locale={locale}
-        modules={modules}
+        navigation={buildHeaderNavigation(modules, siteConfig.headerGroups)}
         siteTitle={siteTitle}
         headerLinks={siteConfig.headerLinks}
       />

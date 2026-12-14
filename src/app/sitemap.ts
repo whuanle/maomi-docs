@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { getDocBySlug, getModuleContent, listModules } from "@/lib/docs";
-import { getAbsoluteUrl, getSiteUrl } from "@/lib/site-url";
+import { getModuleContent, listModules } from "@/lib/docs";
+import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "daily",
     priority: 1.0,
   });
+
+  entries.push({ url: `${baseUrl}/zh/api`, changeFrequency: "monthly", priority: 0.8 });
 
   const modules = await listModules();
 

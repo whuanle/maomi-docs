@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { listModules } from "./docs";
 
 /**
  * 文档静态资源（/docs/** → /api/docs/**）的统一解析与校验。
@@ -163,6 +164,16 @@ export async function resolveDocAsset(segments: string[]): Promise<DocAssetResol
     hasHiddenSegment(realPath)
   ) {
     return { status: "forbidden" };
+  }
+
+  // 已下架的模块仍会保留源文件。共享图片等不带模块目录表的文件夹保持可用。
+  const parts = path.relative(DOCS_ROOT, realPath).split(path.sep);
+  if (parts.length > 1) {
+    const moduleId = parts[0];
+    const published = (await listModules()).some((item) => item.id === moduleId);
+    if (!published && await fs.stat(path.join(DOCS_ROOT, moduleId, "map.json")).catch(() => null)) {
+      return { status: "not_found" };
+    }
   }
 
   let stats: Awaited<ReturnType<typeof fs.stat>>;

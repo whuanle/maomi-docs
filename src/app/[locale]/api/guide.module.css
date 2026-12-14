@@ -1,0 +1,120 @@
+.guide {
+  max-width: 1120px;
+  margin: auto;
+  padding: 48px 32px 80px;
+  color: var(--text-secondary);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.guide :is(h1, h2, h3, strong, summary) { color: var(--text-primary); font-weight: 600; }
+.guide h1 { font-size: 36px; line-height: 1.25; letter-spacing: -.035em; font-weight: 700; }
+.guide h2 { display: flex; align-items: center; gap: 10px; font-size: 23px; margin-bottom: 16px; }
+.guide h2 svg, .guide a, .tools code { color: var(--accent-700); }
+.guide h3 { margin: 24px 0 10px; font-size: 17px; }
+.guide a:hover { text-decoration: underline; }
+.guide svg { flex: none; }
+.guide code { font-size: 13px; }
+.guide p + p, .heading p { margin-top: 10px; }
+.guide section { padding: 30px 0; border-top: 1px solid var(--border-default); scroll-margin-top: calc(var(--site-header-height) + 8px); }
+.guide details { margin-top: 14px; font-size: 14px; }
+.guide summary { cursor: pointer; padding: 4px 0; }
+.guide summary:hover { color: var(--accent-700); }
+.guide details[open] summary { margin-bottom: 10px; }
+.guide ul { padding-left: 20px; list-style: disc; }
+.guide li + li { margin-top: 8px; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-bottom: 32px; }
+.setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }
+.address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.address code { flex: 1; color: var(--text-primary); user-select: all; }
+.setup .address { margin: 18px 0; }
+.service { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; margin-top: 16px; }
+.version { margin-left: 14px; font-size: 13px; }
+.get, .post {
+  border-radius: 5px;
+  padding: 2px 7px;
+  font: 600 12px/1.5 ui-monospace, monospace;
+  background: var(--accent-100);
+  color: var(--accent-700);
+}
+.get { color: #06734b; background: #e1f6eb; }
+:global(.dark) .get { color: #72e6b1; background: #143c2d; }
+.copy {
+  position: relative;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 6px;
+}
+.copy:hover { color: var(--accent-700); background: var(--accent-100); }
+.copy span:not(:empty) {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--bg-primary);
+  background: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sample {
+  min-width: 0;
+  background: #141e2e;
+  color: #e0ecff;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #ffffff20;
+  padding: 8px 12px;
+}
+.modes { display: flex; gap: 4px; }
+.modes button, .toolbar select { cursor: pointer; border-radius: 6px; padding: 4px 12px; color: #adbed4; }
+.modes button:hover, .toolbar .copy:hover { background: #ffffff10; color: white; }
+.modes button[aria-pressed=true], .toolbar select { background: #2b405f; color: #fff; }
+.sample pre {
+  padding: 16px 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.guide details .sample { margin-top: 12px; }
+.tools, .endpoints {
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.tools > div, .endpoints > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; padding: 12px 18px; }
+.tools > div + div, .endpoints > div + div { border-top: 1px solid var(--border-default); }
+.endpoints { margin-top: 20px; }
+.endpoints > div { grid-template-columns: 128px minmax(0, 1fr) auto; padding-block: 16px; }
+.endpoints a { display: inline-flex; align-items: center; gap: 8px; }
+.endpoints p { margin-top: 3px; }
+
+@media (max-width: 850px) {
+  .guide { padding: 28px 18px 48px; }
+  .guide h1 { font-size: 30px; }
+  .setup { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .tools > div, .endpoints > div { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 14px; }
+  .endpoints > div { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .endpoints > div > div { grid-column: 1 / -1; }
+  .endpoints .copy { grid-column: 2; grid-row: 1; }
+}

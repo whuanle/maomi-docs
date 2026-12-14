@@ -14,6 +14,22 @@
     "深度学习"
   ],
   "customHeadHtmlFile": "config/custom-head.html",
+  "headerGroups": [
+    {
+      "label": "C#",
+      "description": "通过 C# 示例学习多线程、反射、表达式树和深度学习。",
+      "modules": ["threads", "csharp_reflect", "cs_expression", "cs_pytorch"]
+    },
+    {
+      "label": "Maomi LLM",
+      "description": "文档转换与文本分片、CPU 本地模型推理。",
+      "modules": ["maomi_tomarkdown", "maomi_runtime"],
+      "labels": {
+        "maomi_tomarkdown": "文档切分",
+        "maomi_runtime": "模型运行时"
+      }
+    }
+  ],
   "headerLinks": [
     {
       "label": "GitHub",
@@ -25,12 +41,6 @@
       "label": "博客",
       "href": "https://www.whuanle.cn",
       "icon": "book-open",
-      "newTab": true
-    },
-    {
-      "label": "AnyAi",
-      "href": "https://anyai.wiki",
-      "icon": "sparkles",
       "newTab": true
     }
   ],

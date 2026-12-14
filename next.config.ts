@@ -93,13 +93,22 @@ function buildSecurityHeaders() {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // 旧版开发资源曾被标记为一年内不可变。换用带版本的 URL，避免普通刷新复用旧脚本。
+  ...(isDev && !process.env.NEXT_DEPLOYMENT_ID ? { deploymentId: "dev-v2" } : {}),
   poweredByHeader: false,
   // DuckDB 是带原生绑定的模块，不能交给 webpack 打包：
   // 其绑定加载代码会动态 require 各平台的可选包，打包阶段会解析失败。
   serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings"],
+  // 统计与搜索库均为运行时文件，不能把本机数据库及 WAL 打进 standalone。
+  outputFileTracingExcludes: {
+    "/*": ["./docs/.stats/**/*"],
+  },
   // standalone 输出需要带上原生绑定（docker 构建另有显式 COPY 兜底）
   outputFileTracingIncludes: {
+    "/*": ["./config/**/*"],
     "/api/stats": ["./node_modules/@duckdb/**/*"],
+    "/api/search": ["./node_modules/@duckdb/**/*"],
+    "/mcp": ["./node_modules/@duckdb/**/*"],
     "/[locale]/[moduleId]": ["./node_modules/@duckdb/**/*"],
     "/[locale]/[moduleId]/[...slug]": ["./node_modules/@duckdb/**/*"],
   },
@@ -109,16 +118,25 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: buildSecurityHeaders(),
       },
-      {
-        // 文件名带内容指纹，可以安全地长缓存
-        source: "/_next/static/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, s-maxage=31536000, immutable",
-          },
-        ],
-      },
+    ];
+  },
+  async redirects() {
+    return [
+      ...["/zh/api/README", "/zh/api/README.md"].map((source) => ({
+        source,
+        destination: "/zh/api",
+        permanent: true,
+      })),
+      ...["/zh", "/docs", "/api/docs"].map((prefix) => ({
+        source: `${prefix}/maomi_llm/:project(maomi_tomarkdown|maomi_runtime)/:path*`,
+        destination: `${prefix}/:project/:path*`,
+        permanent: true,
+      })),
+      ...["/zh/maomi_llm", "/zh/maomi_llm/README", "/zh/maomi_llm/README.md"].map((source) => ({
+        source,
+        destination: "/zh#maomi-llm",
+        permanent: true,
+      })),
     ];
   },
   async rewrites() {

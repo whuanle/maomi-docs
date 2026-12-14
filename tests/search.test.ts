@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, mock, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { DuckDBInstance } from "@duckdb/node-api";
+
+// docs 是运行时挂载的独立目录，测试不依赖本机的文档或其版本。
+let search: typeof import("../src/lib/search");
+const originalStatsDir = process.env.STATS_DIR;
+const originalTtl = process.env.SEARCH_INDEX_TTL_MS;
+let root: string;
+
+before(async () => {
+  root = await mkdtemp(join(tmpdir(), "maomi-search-"));
+  const dir = join(root, "docs", "mq");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(root, "docs/map.json"), JSON.stringify([{ directory: "mq", title: "Maomi.MQ" }]));
+  await writeFile(join(dir, "map.json"), JSON.stringify([
+    { title: "消费者模式", children: [{ file: "retry.md", title: "重试" }] },
+    { file: "intro.md", title: "入门" },
+  ]));
+  await writeFile(join(dir, "retry.md"), [
+    "---", "title: 消息重试", "private: hiddenMetadata", "---",
+    "# 消息重试", "C# 接口 `IConsumer<TEvent>`", "参考 [队列指南](hiddenTarget.md)",
+    "---", "## 失败处理", "使用 kube-apiserver", "---",
+    "```csharp", "builder.Services.AddMaomiMQ();", "string queue_name;", "```",
+  ].join("\n"));
+  await writeFile(join(dir, "intro.md"), "消息重试简介 " + "入门".repeat(80) + " 失败处理的详细说明 abc bcd");
+  await writeFile(join(dir, "draft.md"), "unlistedDraft");
+  mock.method(process, "cwd", () => root);
+  process.env.STATS_DIR = join(root, "data");
+  search = await import("../src/lib/search");
+});
+
+after(async () => {
+  const { closeSearchIndex } = await import("../src/lib/search-index");
+  await closeSearchIndex();
+  mock.restoreAll();
+  if (originalStatsDir === undefined) delete process.env.STATS_DIR;
+  else process.env.STATS_DIR = originalStatsDir;
+  if (originalTtl === undefined) delete process.env.SEARCH_INDEX_TTL_MS;
+  else process.env.SEARCH_INDEX_TTL_MS = originalTtl;
+  if (root) await rm(root, { recursive: true, force: true });
+});
+
+test("保留代码、技术符号、链接文字和分隔线之间的正文", async () => {
+  for (const query of ["C#", "IConsumer<TEvent>", "队列指南", "kube-apiserver", "builder.Services.AddMaomiMQ", "queue_name"]) {
+    const results = await search.searchDocs({ query });
+    assert.equal(results[0]?.path, "/zh/mq/retry", query);
+    assert.ok(results[0].snippet.includes(query), query);
+  }
+});
+
+test("不收录元数据、链接地址和未发布文件", async () => {
+  for (const query of ["hiddenMetadata", "hiddenTarget", "unlistedDraft", "  "]) {
+    assert.deepEqual(await search.searchDocs({ query }), [], query);
+  }
+});
+
+test("模块、目录和标题可组合查询，优先返回标题及小节命中", async () => {
+  for (const query of ["maomi.mq重试", "Maomi MQ 重试", "消费者模式", "消息重试", "失败处理"]) {
+    const results = await search.searchDocs({ query });
+    assert.equal(results[0]?.title, "消息重试", query);
+  }
+  assert.deepEqual(await search.searchDocs({ query: "Maomi.MQ 不存在的关键词" }), []);
+  const results = await search.searchDocs({ query: "Maomi.MQ 失败处理" });
+  assert.ok(results.find((item) => item.title === "入门")?.snippet.includes("失败处理"));
+});
+
+test("翻页保持总数和顺序，MCP 仍返回限长数组", async () => {
+  const query = "Maomi.MQ";
+  const first = await search.searchDocs({ query, limit: 1 });
+  const second = await search.searchDocsPage({ query, limit: 1, offset: 1 });
+  assert.equal(second.total, 2);
+  assert.equal(first.length, 1);
+  assert.equal(second.results.length, 1);
+  assert.deepEqual([...first, ...second.results], await search.searchDocs({ query }));
+});
+
+test("支持单字查询及字面量符号，二元组存在但不连续时不误报", async () => {
+  assert.equal((await search.searchDocs({ query: "重" })).length, 2);
+  assert.equal((await search.searchDocs({ query: "#" })).length, 1);
+  assert.deepEqual(await search.searchDocs({ query: "abcd" }), []);
+  assert.deepEqual(await search.searchDocs({ query: "%%" }), []);
+});
+
+test("模块下架后，旧链接、附件和热缓存搜索同时失效", async () => {
+  const { getModuleContent } = await import("../src/lib/docs");
+  const { resolveDocAsset } = await import("../src/lib/docs-asset");
+  const catalog = join(root, "docs/map.json");
+  await mkdir(join(root, "docs/images"), { recursive: true });
+  await writeFile(join(root, "docs/images/logo.png"), "shared");
+  await writeFile(join(root, "docs/mq/chart.png"), "chart");
+  assert.equal((await search.searchDocs({ query: "C#" })).length, 1);
+  assert.equal((await resolveDocAsset(["mq", "retry.md"])).status, "ok");
+  await writeFile(catalog, "[]");
+  try {
+    assert.equal(await getModuleContent("mq", "zh"), null);
+    assert.deepEqual(await search.searchDocs({ query: "C#" }), []);
+    assert.equal((await resolveDocAsset(["mq", "retry.md"])).status, "not_found");
+    assert.equal((await resolveDocAsset(["mq", "chart.png"])).status, "not_found");
+    assert.equal((await resolveDocAsset(["images", "logo.png"])).status, "ok");
+  } finally {
+    await writeFile(catalog, JSON.stringify([{ directory: "mq", title: "Maomi.MQ" }]));
+  }
+});
+
+test("DuckDB 索引可重开，过期后并发查询使用更新后的同一份文档", async () => {
+  const { closeSearchIndex } = await import("../src/lib/search-index");
+  await closeSearchIndex();
+  const db = await DuckDBInstance.create(join(root, "data/search.duckdb"));
+  const conn = await db.connect();
+  try {
+    const rows = await conn.runAndReadAll("SELECT list_sort(doc_ids) FROM search_grams WHERE gram = '重试'");
+    assert.deepEqual(rows.getRowsJson(), [[[0, 1]]]);
+  } finally {
+    conn.closeSync();
+    db.closeSync();
+  }
+  process.env.SEARCH_INDEX_TTL_MS = "10";
+  assert.equal((await search.searchDocs({ query: "详细说明" })).length, 1);
+  await writeFile(join(root, "docs/mq/intro.md"), "更新后的章节");
+  await delay(20);
+  const results = await Promise.all(["zh", "en", "zh", "zh"].map((locale) =>
+    search.searchDocs({ query: "更新后的章节", locale })));
+  assert.equal(results[0][0].path, "/zh/mq/intro");
+  assert.equal(results[1][0].path, "/en/mq/intro");
+  assert.deepEqual(await search.searchDocs({ query: "详细说明" }), []);
+});

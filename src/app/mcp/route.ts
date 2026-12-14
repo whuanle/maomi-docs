@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { MCP_PROTOCOL_VERSION } from "@/lib/api-guide";
 import { NextRequest, NextResponse } from "next/server";
 import { buildDocCatalogIndex, formatDocContent, resolveDoc } from "@/lib/docs-api";
 import { sanitizeLocale, searchDocs } from "@/lib/search";
@@ -20,7 +21,6 @@ const SERVER_INFO = {
   name: "maomi-docs-mcp",
   version: "1.1.0",
 };
-const MCP_PROTOCOL_VERSION = "2025-06-18";
 const SEARCH_TOOL_NAME = "search_docs";
 const LIST_MODULES_TOOL_NAME = "list_modules";
 const GET_DOC_TOOL_NAME = "get_doc";
@@ -237,7 +237,7 @@ async function handleSearchTool(
   rateLimitHeaders: Record<string, string>,
 ) {
   const query = typeof args.query === "string" ? args.query.trim() : "";
-  // locale 是搜索索引缓存的 key，必须过白名单形态校验，防止任意值撑爆缓存
+  // locale 用于生成搜索结果的文档路径。
   const locale = sanitizeLocale(args.locale);
   const limitValue = typeof args.limit === "number" ? args.limit : Number(args.limit);
   const limit = Number.isFinite(limitValue) ? Math.min(Math.max(Math.trunc(limitValue), 1), 20) : 8;

@@ -68,7 +68,8 @@ export async function listModules(): Promise<ModuleMeta[]> {
   try {
     const raw = await fs.readFile(rootMapJsonPath, "utf8");
     const items = JSON.parse(raw);
-    return items.map(
+    // /[locale]/api 已是系统页面，兼容仍含旧 api 条目的挂载目录。
+    return items.filter((item: { directory: string }) => item.directory !== "api").map(
       (item: {
         directory: string;
         title: string;
@@ -294,6 +295,7 @@ export async function getModuleContent(moduleId: string, locale: string) {
 
   try {
     const moduleMeta = (await listModules()).find((m) => m.id === moduleId);
+    if (!moduleMeta) return null;
     const mapData = await readMapJson(moduleMapPath);
 
     if (!mapData) {
@@ -315,7 +317,7 @@ export async function getModuleContent(moduleId: string, locale: string) {
     docs.sort((a, b) => a.order - b.order);
 
     return {
-      moduleMeta: moduleMeta ?? { id: moduleId, title: moduleId, order: 0 },
+      moduleMeta,
       sidebarTree,
       docs,
     };

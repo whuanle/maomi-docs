@@ -3,39 +3,35 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { ChevronDown, Check, SquareCode } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { HeaderDropdownItem, HeaderItem } from "@/lib/header-navigation";
 import type { SiteLink } from "@/lib/site-config";
 import { SiteLinkItem } from "./site-link-item";
 import { ThemeToggle } from "./theme-toggle";
 import { GlobalSearch } from "./global-search";
-
-interface ModuleMeta {
-  id: string;
-  title: string;
-}
+import { useHeaderTooltip } from "./header-tooltip";
 
 interface SiteHeaderProps {
   locale: string;
-  modules: ModuleMeta[];
+  navigation: HeaderItem[];
   siteTitle: string;
   headerLinks: SiteLink[];
 }
 
 export function SiteHeader({
   locale,
-  modules,
+  navigation,
   siteTitle,
   headerLinks,
 }: SiteHeaderProps) {
   const pathname = usePathname() ?? `/${locale}`;
   const headerRef = useRef<HTMLElement | null>(null);
+  const { describe, tooltip } = useHeaderTooltip();
 
   const homeHref = `/${locale}`;
 
-  const isModuleActive = (moduleId: string) => {
-    const modulePath = `/${locale}/${moduleId}`;
-    return pathname === modulePath || pathname.startsWith(`${modulePath}/`);
-  };
+  const activeId = pathname.split("/")[2];
 
   useEffect(() => {
     const headerElement = headerRef.current;
@@ -70,7 +66,7 @@ export function SiteHeader({
         className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--border-default)] bg-[var(--bg-primary)]"
       >
         <div className="w-full px-4 lg:px-8">
-          <div className="grid min-h-[65px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 py-3 max-[960px]:grid-cols-1 max-[960px]:gap-y-3">
+          <div className="grid min-h-[65px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 py-3 max-[960px]:grid-cols-[auto_minmax(0,1fr)] max-[960px]:gap-y-3">
             <Link
               href={homeHref}
               className="inline-flex min-w-0 items-center gap-2.5 whitespace-nowrap hover:opacity-80 transition-opacity"
@@ -89,28 +85,35 @@ export function SiteHeader({
               </span>
             </Link>
 
-            <nav className="flex min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-2 px-2 max-[960px]:px-0">
-              {modules.map((module) => {
-                const isActive = isModuleActive(module.id);
-
+            <nav aria-label="文档模块" className="flex min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-2 px-2 max-[960px]:col-span-2 max-[960px]:row-start-2 max-[960px]:px-0">
+              {navigation.map((item) => {
+                if ("children" in item) {
+                  return (
+                    <HeaderDropdown
+                      key={`${pathname}:${item.children[0].id}`}
+                      group={item}
+                      describe={describe}
+                      locale={locale}
+                      activeId={activeId}
+                    />
+                  );
+                }
+                const isActive = activeId === item.id;
                 return (
                   <Link
-                    key={module.id}
-                    href={`/${locale}/${module.id}`}
-                    className={`inline-flex h-9 shrink-0 items-center rounded-md px-3 text-sm whitespace-nowrap transition-colors ${
-                      isActive
-                        ? "bg-[var(--accent-50)] text-[var(--accent-700)] font-semibold"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent-700)]"
-                    }`}
+                    key={item.id}
+                    href={`/${locale}/${item.id}`}
+                    className={navItemClass(isActive)}
+                    {...describe(item.title, item.description)}
                     aria-current={isActive ? "page" : undefined}
                   >
-                    {module.title}
+                    {item.title}
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="flex items-center justify-end gap-1 whitespace-nowrap max-[960px]:justify-start">
+            <div className="flex items-center justify-end gap-1 whitespace-nowrap max-[960px]:col-start-2 max-[960px]:row-start-1">
               {headerLinks.length > 0 && (
                 <div className="mr-1 hidden items-center gap-1 xl:flex">
                   {headerLinks.map((link) => (
@@ -122,14 +125,118 @@ export function SiteHeader({
                   ))}
                 </div>
               )}
+              <Link
+                href={`/${locale}/api`}
+                data-header-tool="api"
+                aria-label="API 与 MCP"
+                aria-current={activeId === "api" ? "page" : undefined}
+                className={navItemClass(activeId === "api")}
+                {...describe("API 与 MCP", "查看本站接口地址、MCP 客户端配置和调用示例。")}
+              >
+                <SquareCode aria-hidden className="size-4" />
+                API
+              </Link>
               <GlobalSearch locale={locale} />
               <ThemeToggle />
             </div>
+            {tooltip}
           </div>
         </div>
       </header>
 
       <div className="h-[var(--site-header-height)]" />
     </>
+  );
+}
+
+function navItemClass(active: boolean) {
+  return `inline-flex h-9 shrink-0 items-center gap-1 rounded-md px-2 text-sm whitespace-nowrap transition-colors ${
+    active
+      ? "bg-[var(--accent-50)] text-[var(--accent-700)] font-semibold"
+      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent-700)]"
+  }`;
+}
+
+function HeaderDropdown({ group, locale, activeId, describe }: {
+  group: HeaderDropdownItem;
+  locale: string;
+  activeId?: string;
+  describe: ReturnType<typeof useHeaderTooltip>["describe"];
+}) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const active = group.children.some((item) => item.id === activeId);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function positionPanel() {
+      if (!trigger.current || !panel.current) return;
+      const { left, width } = trigger.current.getBoundingClientRect();
+      const panelWidth = panel.current.offsetWidth;
+      const centered = left + (width - panelWidth) / 2;
+      const rightLimit = document.documentElement.clientWidth - panelWidth - 12;
+      panel.current.style.left = `${Math.max(12, Math.min(centered, rightLimit)) - left}px`;
+    }
+    function dismiss(event: Event) {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    }
+    positionPanel();
+    window.addEventListener("resize", positionPanel);
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      window.removeEventListener("resize", positionPanel);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={container}
+      className="relative"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className={navItemClass(active || open)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        {...describe(group.label, open ? undefined : group.description)}
+        onClick={() => setOpen(!open)}
+      >
+        {group.label}
+        <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      <div
+        ref={panel}
+        id={panelId}
+        hidden={!open}
+        className="absolute top-full z-10 mt-2 max-h-[50dvh] w-48 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] p-1.5 shadow-lg"
+      >
+        {group.children.map((item) => (
+          <Link
+            key={item.id}
+            href={`/${locale}/${item.id}`}
+            aria-current={activeId === item.id ? "page" : undefined}
+            className={`${navItemClass(activeId === item.id)} w-full justify-between`}
+            {...describe(item.title, item.description, true)}
+            onClick={() => setOpen(false)}
+          >
+            <span className="truncate">{item.title}</span>
+            {activeId === item.id && <Check aria-hidden className="size-4" />}
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }
