@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, mock, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { DuckDBInstance } from "@duckdb/node-api";
 
 // docs 是运行时挂载的独立目录，测试不依赖本机的文档或其版本。
 let search: typeof import("../src/lib/search");
@@ -37,6 +36,8 @@ before(async () => {
 after(async () => {
   const { closeSearchIndex } = await import("../src/lib/search-index");
   await closeSearchIndex();
+  const { closeStats } = await import("../src/lib/analytics/store");
+  await closeStats();
   mock.restoreAll();
   if (originalStatsDir === undefined) delete process.env.STATS_DIR;
   else process.env.STATS_DIR = originalStatsDir;
@@ -110,15 +111,13 @@ test("模块下架后，旧链接、附件和热缓存搜索同时失效", async
 test("DuckDB 索引可重开，过期后并发查询使用更新后的同一份文档", async () => {
   const { closeSearchIndex } = await import("../src/lib/search-index");
   await closeSearchIndex();
-  const db = await DuckDBInstance.create(join(root, "data/search.duckdb"));
-  const conn = await db.connect();
-  try {
+  const { closeStats } = await import("../src/lib/analytics/store");
+  const { runWithReader } = await import("../src/lib/analytics/duckdb");
+  await closeStats();
+  await runWithReader(async (conn) => {
     const rows = await conn.runAndReadAll("SELECT list_sort(doc_ids) FROM search_grams WHERE gram = '重试'");
     assert.deepEqual(rows.getRowsJson(), [[[0, 1]]]);
-  } finally {
-    conn.closeSync();
-    db.closeSync();
-  }
+  });
   process.env.SEARCH_INDEX_TTL_MS = "10";
   assert.equal((await search.searchDocs({ query: "详细说明" })).length, 1);
   await writeFile(join(root, "docs/mq/intro.md"), "更新后的章节");

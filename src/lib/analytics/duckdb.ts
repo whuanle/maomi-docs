@@ -1,14 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { ANALYTICS_DDL } from "./schema";
 import type { DuckDBInstance, DuckDBConnection } from "@duckdb/node-api";
 
 /**
- * DuckDB 统计侧库（analytics sidecar）。
+ * 全站统计、搜索、IndexNow 共用一个 DuckDB 实例。
  *
  * 参考 kobato 的 infra/analytics/duckdb.ts：
  * - 一个文件、一个实例，writer + reader 两条连接：写（批量刷盘、DDL）与读（页面渲染、
  *   报表查询）互不排队，一次慢写不会阻塞 SSR。
- * - DDL 由调用方注入，infra 不持有业务表结构。
+ * - 首次打开时执行公共 DDL；搜索索引按需构建。
  * - 关闭时先 CHECKPOINT 把 WAL 折回主文件，再关连接。
  *
  * 单例挂 globalThis：Next 的路由与页面各自有独立模块图，模块级变量会被实例化多次，
@@ -44,7 +45,14 @@ const runtime: AnalyticsRuntime = (globalStore[RUNTIME_KEY] ??= {
   readChain: Promise.resolve(),
 });
 
-async function openAnalyticsDatabase(dbPath: string, ddl: readonly string[]): Promise<AnalyticsHandle> {
+export function statsDirectory() {
+  return process.env.STATS_DIR
+    ? path.resolve(process.env.STATS_DIR)
+    : path.join(/* turbopackIgnore: true */ process.cwd(), "docs", ".stats");
+}
+
+async function openAnalyticsDatabase(): Promise<AnalyticsHandle> {
+  const dbPath = path.join(statsDirectory(), "stats.duckdb");
   await fs.mkdir(path.dirname(dbPath), { recursive: true });
 
   // threads=1：文档站全是单行点查与大批量 upsert，串行执行器省掉线程池开销
@@ -55,7 +63,7 @@ async function openAnalyticsDatabase(dbPath: string, ddl: readonly string[]): Pr
   try {
     writer = await instance.connect();
     reader = await instance.connect();
-    for (const statement of ddl) await writer.run(statement);
+    for (const statement of ANALYTICS_DDL) await writer.run(statement);
     return { instance, writer, reader, dbPath, closed: false };
   } catch (error) {
     reader?.closeSync();
@@ -87,12 +95,12 @@ export async function closeAnalyticsDatabase(handle: AnalyticsHandle): Promise<v
 /**
  * 打开（或复用）侧库。初始化失败时清空缓存的 promise，下次调用重试。
  */
-export function getAnalyticsHandle(dbPath: string, ddl: readonly string[]): Promise<AnalyticsHandle> {
+export function getAnalyticsHandle(): Promise<AnalyticsHandle> {
   if (runtime.handle && !runtime.handle.closed) {
     return Promise.resolve(runtime.handle);
   }
   if (!runtime.opening) {
-    runtime.opening = openAnalyticsDatabase(dbPath, ddl)
+    runtime.opening = openAnalyticsDatabase()
       .then((handle) => {
         runtime.handle = handle;
         return handle;
@@ -104,22 +112,18 @@ export function getAnalyticsHandle(dbPath: string, ddl: readonly string[]): Prom
 
 /** 在 writer 连接上串行执行（写操作之间不交错）。 */
 export function runWithWriter<T>(
-  dbPath: string,
-  ddl: readonly string[],
   task: (conn: DuckDBConnection) => Promise<T>,
 ): Promise<T> {
-  const run = runtime.writeChain.then(async () => task((await getAnalyticsHandle(dbPath, ddl)).writer));
+  const run = runtime.writeChain.then(async () => task((await getAnalyticsHandle()).writer));
   runtime.writeChain = run.catch(() => {});
   return run;
 }
 
 /** 在 reader 连接上串行执行（读操作不排在任何写后面）。 */
 export function runWithReader<T>(
-  dbPath: string,
-  ddl: readonly string[],
   task: (conn: DuckDBConnection) => Promise<T>,
 ): Promise<T> {
-  const run = runtime.readChain.then(async () => task((await getAnalyticsHandle(dbPath, ddl)).reader));
+  const run = runtime.readChain.then(async () => task((await getAnalyticsHandle()).reader));
   runtime.readChain = run.catch(() => {});
   return run;
 }

@@ -1,4 +1,3 @@
-import path from "node:path";
 import { getDocMetadata, listModules, publishedDirectories } from "@/lib/docs";
 import { loadHomePageMdx } from "@/lib/homepage";
 import { digest, syncIndexNow, verificationKey } from "@/lib/indexnow";
@@ -36,8 +35,7 @@ export async function publishIndexNow(key: string, preview: boolean) {
   if (publisher.busy) return null;
   publisher.busy = true;
   try {
-    const dir = process.env.STATS_DIR || path.join(process.cwd(), "data");
-    return await syncIndexNow(await getSiteUrl(), key, await manifest(), dir, preview);
+    return await syncIndexNow(await getSiteUrl(), key, await manifest(), preview);
   } finally {
     publisher.busy = false;
   }
@@ -57,7 +55,7 @@ export function startIndexNow() {
   const tick = async () => {
     try {
       const result = await publishIndexNow(key, false);
-      if (result && (result.baseline || result.submitted)) console.info("[IndexNow]", result);
+      if (result && (result.submitted)) console.info("[IndexNow]", result);
     } catch (error) {
       console.error("[IndexNow]", error instanceof Error ? error.message : "自动同步失败");
     } finally {

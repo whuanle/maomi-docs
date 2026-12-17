@@ -1,6 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { ANALYTICS_DDL } from "./schema";
 import { CounterBatcher } from "./batcher";
 import {
   closeAnalyticsDatabase,
@@ -8,6 +7,7 @@ import {
   peekAnalyticsHandle,
   runWithReader,
   runWithWriter,
+  statsDirectory,
 } from "./duckdb";
 
 /**
@@ -21,14 +21,6 @@ import {
  *
  * 首次启动时若表为空且存在旧版 stats.json，自动迁移（原文件保留作备份）。
  */
-
-// 统计库目录可独立挂载：文档内容本身可以只读挂载，只有这个目录需要写权限。
-// 默认仍放在 docs/.stats 下，保持单机/开发环境零配置。
-const statsRoot = process.env.STATS_DIR
-  ? path.resolve(process.env.STATS_DIR)
-  : path.join(/* turbopackIgnore: true */ process.cwd(), "docs", ".stats");
-const dbPath = path.join(statsRoot, "stats.duckdb");
-const legacyJsonPath = path.join(statsRoot, "stats.json");
 
 // 刷盘节奏：文档站访问稀疏，5s 的延迟感知不到，又能显著减少写放大
 const FLUSH_INTERVAL_MS = 5_000;
@@ -91,7 +83,7 @@ async function upsertDocViews(deltas: Map<string, number>): Promise<void> {
   const entries = [...deltas];
   if (entries.length === 0) return;
 
-  await runWithWriter(dbPath, ANALYTICS_DDL, async (conn) => {
+  await runWithWriter(async (conn) => {
     await conn.run(
       `INSERT INTO doc_stats (doc_path, views, likes) VALUES ${buildPlaceholders(entries.length, 3)}
        ON CONFLICT (doc_path) DO UPDATE SET views = doc_stats.views + excluded.views`,
@@ -112,7 +104,7 @@ async function upsertDailyViews(deltas: Map<string, number>): Promise<void> {
     return [docPath, day, delta];
   });
 
-  await runWithWriter(dbPath, ANALYTICS_DDL, async (conn) => {
+  await runWithWriter(async (conn) => {
     await conn.run(
       `INSERT INTO doc_daily_views (doc_path, day, views) VALUES ${buildPlaceholders(rows.length, 3)}
        ON CONFLICT (doc_path, day) DO UPDATE SET views = doc_daily_views.views + excluded.views`,
@@ -123,11 +115,11 @@ async function upsertDailyViews(deltas: Map<string, number>): Promise<void> {
 
 async function migrateLegacyJson(): Promise<void> {
   try {
-    await runWithWriter(dbPath, ANALYTICS_DDL, async (conn) => {
+    await runWithWriter(async (conn) => {
       const countReader = await conn.runAndReadAll(`SELECT COUNT(*) AS n FROM doc_stats`);
       if (Number(countReader.getRowObjectsJson()[0]?.n ?? 0) > 0) return;
 
-      const content = await fs.readFile(legacyJsonPath, "utf8").catch(() => null);
+      const content = await fs.readFile(path.join(statsDirectory(), "stats.json"), "utf8").catch(() => null);
       if (content === null) return;
 
       const parsed = JSON.parse(content) as Record<string, { view?: unknown; like?: unknown }>;
@@ -168,7 +160,7 @@ function ensureReady(): Promise<void> {
   if (!runtime.ready) {
     runtime.ready = (async () => {
       registerShutdown(runtime);
-      await getAnalyticsHandle(dbPath, ANALYTICS_DDL);
+      await getAnalyticsHandle();
       await migrateLegacyJson();
     })().catch((err) => {
       runtime.ready = null;
@@ -256,7 +248,7 @@ export async function recordLike(docPath: string, voterKey: string): Promise<Sta
   await ensureReady();
   const today = getTodayKey();
 
-  const snapshot = await runWithWriter(dbPath, ANALYTICS_DDL, async (conn) => {
+  const snapshot = await runWithWriter(async (conn) => {
     const voteResult = await conn.runAndReadAll(
       `INSERT INTO doc_like_votes (doc_path, voter_key, day) VALUES (?, ?, CAST(? AS DATE))
        ON CONFLICT DO NOTHING
@@ -292,7 +284,7 @@ export async function recordLike(docPath: string, voterKey: string): Promise<Sta
 export async function getStats(docPath: string): Promise<StatsSnapshot> {
   try {
     await ensureReady();
-    const base = await runWithReader(dbPath, ANALYTICS_DDL, async (conn) => {
+    const base = await runWithReader(async (conn) => {
       const reader = await conn.runAndReadAll(
         `SELECT views, likes FROM doc_stats WHERE doc_path = ?`,
         [docPath],

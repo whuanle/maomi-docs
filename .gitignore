@@ -21,6 +21,7 @@
 demo_runtime/8
 output/
 /data/indexnow-*.json*
+/data/*.duckdb*
 .playwright-cli/
 
 # production

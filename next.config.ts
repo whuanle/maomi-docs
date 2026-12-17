@@ -106,6 +106,7 @@ const nextConfig: NextConfig = {
   // standalone 输出需要带上原生绑定（docker 构建另有显式 COPY 兜底）
   outputFileTracingIncludes: {
     "/*": ["./config/**/*"],
+    "/api/indexnow": ["./node_modules/@duckdb/**/*"],
     "/api/stats": ["./node_modules/@duckdb/**/*"],
     "/api/search": ["./node_modules/@duckdb/**/*"],
     "/mcp": ["./node_modules/@duckdb/**/*"],

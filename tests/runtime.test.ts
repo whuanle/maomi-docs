@@ -163,7 +163,7 @@ test("中途取消搜索不影响并发等待同一刷新的请求", async () =>
   }
 });
 
-test("索引关闭等待在途请求，闲时关闭后可以重开", async () => {
+test("搜索缓存闲时释放，统计和搜索保持同一个全局实例", async () => {
   const { searchDocs } = await import("../src/lib/search");
   const { closeSearchIndex } = await import("../src/lib/search-index");
   process.env.SEARCH_IDLE_CLOSE_MS = "20";
@@ -172,10 +172,12 @@ test("索引关闭等待在途请求，闲时关闭后可以重开", async () =>
   assert.ok(before.length);
   assert.deepEqual(after, before);
   await delay(80);
-  const { DuckDBInstance } = await import("@duckdb/node-api");
-  const db = await DuckDBInstance.create(join(root, "data/search.duckdb"));
-  db.closeSync();
+  const { getAnalyticsHandle } = await import("../src/lib/analytics/duckdb");
+  const shared = await getAnalyticsHandle();
+  assert.equal(shared.dbPath, join(root, "data", "stats.duckdb"));
   assert.deepEqual(await request(), before);
+  assert.equal(await getAnalyticsHandle(), shared);
+  assert.deepEqual((await fs.readdir(join(root, "data"))).filter((name) => name.endsWith(".duckdb")), ["stats.duckdb"]);
 });
 
 test("关闭统计前排空缓冲，重复打开保留计数与投票去重", async () => {

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { DuckDBInstance, LIST, VARCHAR, type DuckDBConnection } from "@duckdb/node-api";
+import { runWithReader, runWithWriter } from "./analytics/duckdb";
+import { LIST, VARCHAR, type DuckDBConnection } from "@duckdb/node-api";
 import { listModules, publishedDirectories, readDocument, type DocRef, type SidebarNode } from "@/lib/docs";
 import { stripFrontmatter } from "@/lib/markdown";
 
@@ -18,7 +17,6 @@ export interface SearchIndexEntry {
 
 // 页面语言只影响 URL 前缀。REST 与 MCP 共用一份索引和同一个刷新任务。
 interface SearchRuntime {
-  database?: Promise<DuckDBInstance>;
   refresh?: Promise<void>;
   expiresAt: number;
   active: number;
@@ -31,27 +29,13 @@ const runtime: SearchRuntime = (store.__maomiSearch ??= { expiresAt: 0, active: 
 const INDEX_VERSION = "3";
 const VERIFY_MS = 24 * 60 * 60 * 1000;
 
-async function openDatabase() {
-  const dir = process.env.STATS_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "docs", ".stats");
-  try {
-    await fs.mkdir(dir, { recursive: true });
-    return await DuckDBInstance.create(path.resolve(dir, "search.duckdb"), { threads: "1" });
-  } catch (error) {
-    console.warn("[search] 无法打开磁盘缓存，改用内存索引", error);
-    return DuckDBInstance.create(":memory:", { threads: "1" });
-  }
-}
-
 export function closeSearchIndex(): Promise<void> {
   if (runtime.closing) return runtime.closing;
   clearTimeout(runtime.idleTimer);
   runtime.closing = (async () => {
     if (runtime.active) await new Promise<void>((resolve) => { runtime.drained = resolve; });
     await runtime.refresh?.catch(() => undefined);
-    const db = await runtime.database;
-    runtime.database = undefined;
     runtime.expiresAt = 0;
-    db?.closeSync();
   })().finally(() => { runtime.closing = undefined; });
   return runtime.closing;
 }
@@ -78,16 +62,12 @@ export async function findCandidates(terms: string[], signal?: AbortSignal): Pro
   }
 }
 
-// 每次刷新独占连接。某个浏览器取消查询时，其他等待者仍可复用刷新结果。
-async function refreshDatabase(db: DuckDBInstance) {
-  const conn = await db.connect();
-  try {
-    await refreshIndex(conn);
-    const ttl = Number(process.env.SEARCH_INDEX_TTL_MS);
-    runtime.expiresAt = Date.now() + (Number.isFinite(ttl) && ttl > 0 ? ttl : 300_000);
-  } finally {
-    conn.closeSync();
-  }
+// 扫描目录不占写队列。只有搜索表的事务走全局串行写入。
+async function refreshDatabase() {
+  const sources = await readSources();
+  await runWithWriter((conn) => refreshIndex(conn, sources));
+  const ttl = Number(process.env.SEARCH_INDEX_TTL_MS);
+  runtime.expiresAt = Date.now() + (Number.isFinite(ttl) && ttl > 0 ? ttl : 300_000);
 }
 
 async function waitForRefresh(task: Promise<void>, signal?: AbortSignal) {
@@ -106,18 +86,14 @@ async function waitForRefresh(task: Promise<void>, signal?: AbortSignal) {
 }
 
 async function queryIndex(terms: string[], signal?: AbortSignal) {
-  const db = await (runtime.database ??= openDatabase().catch((error) => {
-    runtime.database = undefined;
-    throw error;
-  }));
-  signal?.throwIfAborted();
   if (runtime.expiresAt <= Date.now()) {
-    runtime.refresh ??= refreshDatabase(db).finally(() => { runtime.refresh = undefined; });
+    runtime.refresh ??= refreshDatabase().finally(() => { runtime.refresh = undefined; });
     await waitForRefresh(runtime.refresh, signal);
   }
   signal?.throwIfAborted();
-  const conn = await db.connect();
-  try {
+  const published = new Set((await listModules()).map((item) => item.id));
+  return runWithReader(async (conn) => {
+    signal?.throwIfAborted();
     // 二元组只用于筛选候选，后续仍做原词校验。单字符查询没有二元组，直接查全表。
     const grams = new Set<string>();
     for (const term of terms) addGrams(grams, term);
@@ -134,7 +110,6 @@ async function queryIndex(terms: string[], signal?: AbortSignal) {
     );
     signal?.throwIfAborted();
     // 目录下架立即生效，不等待正文缓存的下次刷新。
-    const published = new Set((await listModules()).map((item) => item.id));
     return reader.getRowsJson()
       .filter(([path]) => published.has(String(path).split("/")[1]))
       .map(([path, title, module, titles, categories, headings, body]) => ({
@@ -147,9 +122,7 @@ async function queryIndex(terms: string[], signal?: AbortSignal) {
         contentText: String(body),
         contentLower: String(body).toLowerCase(),
       }));
-  } finally {
-    conn.closeSync();
-  }
+  });
 }
 
 interface Source {
@@ -177,8 +150,7 @@ async function readSources() {
   return sources;
 }
 
-async function refreshIndex(conn: DuckDBConnection) {
-  const sources = await readSources();
+async function refreshIndex(conn: DuckDBConnection, sources: Map<string, Source>) {
   await conn.run("CREATE TABLE IF NOT EXISTS search_meta (digest VARCHAR)");
   const meta = await conn.runAndReadAll("SELECT digest FROM search_meta");
   const [version, lastCheck] = String(meta.getRows()[0]?.[0] ?? "").split(":");
@@ -197,6 +169,10 @@ async function refreshIndex(conn: DuckDBConnection) {
       await conn.run("CREATE OR REPLACE TABLE search_grams (gram VARCHAR PRIMARY KEY, doc_ids INTEGER[])");
     }
     await updateDocuments(conn, sources, verify);
+    // writer 由全站复用，临时表必须随本次事务释放。
+    await conn.run("DROP TABLE IF EXISTS temp.main.doc_grams");
+    await conn.run("DROP TABLE IF EXISTS temp.main.obsolete");
+    await conn.run("DROP TABLE IF EXISTS temp.main.changed");
     if (verify) {
       await conn.run("DELETE FROM search_meta");
       await conn.run("INSERT INTO search_meta VALUES (?)", [`${INDEX_VERSION}:${now}`]);

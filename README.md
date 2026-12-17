@@ -382,7 +382,26 @@ curl -fsS -X POST -H "Authorization: Bearer $INDEXNOW_TOKEN" \
   'http://127.0.0.1:3000/api/indexnow?mode=sync'
 ```
 
-第一次同步只保存当前清单。后续自动检查或手动同步时，服务按正文、标题和摘要等变化计算差异，验证线上状态，向 IndexNow 通知新增、修改和移除的主地址。移动文章时新旧地址均进入差异。200 表示已接收，202 表示等待密钥验证，均不保证收录。失败时检查服务日志并重新运行，已接收的批次会保留。遇到目录大幅缩减会暂停同步，请先排查挂载和发布清单。协议见 [IndexNow 官方文档](https://www.indexnow.org/documentation)。
+首次同步将站点地图内的所有可收录主地址分批提交，每批最多 10,000 个。升级时，旧版 JSON 快照没有逐页回执，因此首次仍会全量提交。后续自动检查或手动同步时，服务按正文、标题和摘要等变化计算差异，验证线上状态，向 IndexNow 通知新增、修改和移除的主地址。移动文章时新旧地址均进入差异。200 表示已接收，202 表示等待密钥验证，均不保证收录。失败时检查服务日志并重新运行，已接收的批次会保留。遇到目录大幅缩减会暂停同步，请先排查挂载和发布清单。协议见 [IndexNow 官方文档](https://www.indexnow.org/documentation)。
+
+IndexNow 使用现有的 `stats.duckdb`。预览返回待提交地址、是否为首次全量和最近一批的结果。预检和 HTTP 请求期间会释放数据库写队列。失败批次保留明细，下一轮重新比较，已接收的页面不会重复提交。表中不保存验证密钥或发布凭据。
+
+| 表或视图 | 内容 |
+| --- | --- |
+| `indexnow_batches` | 域名、批次 ID、全量或增量、起止时间、数量、状态、错误与 HTTP 回执 |
+| `indexnow_urls` | 每批的页面路径、变更类型及正文与元数据的摘要值 |
+| `indexnow_attempts` | 每次 HTTP 提交和重试的时间、状态码。网络错误的状态码为空 |
+| `indexnow_current` | 每个页面最近一次 200 或 202 的结果，已删除的页面摘要值为空 |
+
+可在数据库备份上查询最近的提交记录。
+
+```sql
+SELECT origin, mode, started_at, finished_at, state, http_status, url_count, error
+FROM indexnow_batches ORDER BY started_at DESC LIMIT 10;
+
+SELECT origin || doc_path AS url, finished_at, http_status
+FROM indexnow_current WHERE content_hash IS NOT NULL ORDER BY finished_at DESC;
+```
 
 ### 插入统计代码和验证标签
 
@@ -516,16 +535,16 @@ POST /mcp
 
 站内搜索和 MCP 只收录 `docs/map.json` 及各级目录中已发布的文档。搜索范围包括模块、分组、标题、正文和代码示例。多个关键词需要同时命中，可以输入 `Kafka消费者` 或 `Kafka 消费者`。请求 `GET /api/search?q=C%23&locale=zh&offset=0` 可搜索 `C#`，响应中的 `total` 是匹配总数，`results` 每次最多返回 20 篇，下一次将 `offset` 设为已收到的篇数。
 
-搜索使用独立的 `$STATS_DIR/search.duckdb`，本地默认为 `docs/.stats/search.duckdb`。第一次建库读取已发布文档。重启或缓存到期后，下次搜索检查目录和文件版本，仅更新变化的文档和倒排记录。删除、改名和目录排序也会同步。至少间隔 24 小时，在下一次索引校验时核对全文摘要，以应对挂载卷时间戳不可靠的情况。磁盘缓存无法打开时回退到进程内 DuckDB。
+统计、搜索和 IndexNow 共用 `$STATS_DIR/stats.duckdb` 及全局读写连接，本地默认路径为 `docs/.stats/stats.duckdb`。旧版独立搜索索引停止使用，升级后首次查询会在共享库里重建搜索表。第一次建库读取已发布文档。重启或缓存到期后，下次搜索检查目录和文件版本，仅更新变化的文档和倒排记录。删除、改名和目录排序也会同步。至少间隔 24 小时，在下一次索引校验时核对全文摘要，以应对挂载卷时间戳不可靠的情况。请确保挂载目录可写。
 
-默认没有定期扫描任务。低频搜索的站点可设置 `SEARCH_IDLE_CLOSE_MS=600000`，在最后一次查询结束 10 分钟后关闭搜索库。重新查询需要打开数据库并检查目录。内存索引关闭后需要重新建库。统计库独立处理，累积的阅读量仍按批次写入。
+搜索按需刷新。低频搜索的站点可设置 `SEARCH_IDLE_CLOSE_MS=600000`，在最后一次查询结束 10 分钟后使搜索缓存过期，下次搜索重新检查目录。这个操作不会关闭共享数据库。
 
 ### 运行时与验证
 
 - 一个 Next.js standalone 进程提供页面、REST 和 MCP。服务端共用文档和搜索函数，浏览器仍使用原有 HTTP 接口。
 - `GET /healthz` 返回 204，供容器检查 HTTP 存活状态。它不读取文档和数据库。发布验证还应检查实际文档和搜索。
 - 目录每次核对挂载的发布名单、目录表和文件版本，最多缓存 4096 份标题、更新时间和摘要。正文按需读取，`llms-full.txt` 逐篇输出。
-- 使用 `npx tsx --test tests/api-guide.test.ts tests/header-navigation.test.ts tests/search.test.ts tests/runtime.test.ts` 验证目录、搜索、REST、MCP 和统计生命周期。测试在临时目录中构造数据。
+- 使用 `npx tsx --test tests/api-guide.test.ts tests/header-navigation.test.ts tests/search.test.ts tests/runtime.test.ts tests/indexnow.test.ts tests/seo.test.ts` 验证目录、搜索、REST、MCP 和统计生命周期。测试在临时目录中构造数据。
 
 点击右上角 **API** 打开系统内置的「API 与 MCP」页面（`/zh/api`）。页面会根据访问地址生成 Host、MCP 配置和请求示例，保留协议和端口。启用 MCP 鉴权时，示例只显示令牌占位符。该页面独立于文档卷，`api` 为保留模块名，旧版目录中的同名模块会自动忽略。
 

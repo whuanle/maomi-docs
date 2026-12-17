@@ -40,4 +40,30 @@ CREATE TABLE IF NOT EXISTS doc_like_votes (
 )
 `;
 
-export const ANALYTICS_DDL: readonly string[] = [DOC_STATS_DDL, DOC_DAILY_VIEWS_DDL, DOC_LIKE_VOTES_DDL];
+// 只有整批已接收的记录才参与差异计算。状态和历史共用同一份 URL 明细。
+const INDEXNOW_DDL = [
+  `CREATE TABLE IF NOT EXISTS indexnow_batches (
+    batch_id VARCHAR PRIMARY KEY, origin VARCHAR NOT NULL, mode VARCHAR NOT NULL,
+    url_count INTEGER NOT NULL, started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at TIMESTAMPTZ, state VARCHAR NOT NULL, http_status INTEGER, error VARCHAR
+  )`,
+  `CREATE TABLE IF NOT EXISTS indexnow_urls (
+    batch_id VARCHAR NOT NULL, doc_path VARCHAR NOT NULL, change_type VARCHAR NOT NULL,
+    content_hash VARCHAR, PRIMARY KEY (batch_id, doc_path)
+  )`,
+  `CREATE TABLE IF NOT EXISTS indexnow_attempts (
+    batch_id VARCHAR NOT NULL, attempt INTEGER NOT NULL, http_status INTEGER,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (batch_id, attempt)
+  )`,
+  `CREATE VIEW IF NOT EXISTS indexnow_current AS
+    SELECT origin, doc_path, content_hash, batch_id, http_status, finished_at
+    FROM indexnow_batches JOIN indexnow_urls USING (batch_id)
+    WHERE http_status IN (200, 202)
+    QUALIFY row_number() OVER (
+      PARTITION BY origin, doc_path ORDER BY finished_at DESC, started_at DESC, batch_id DESC
+    ) = 1`,
+];
+
+export const ANALYTICS_DDL: readonly string[] = [
+  DOC_STATS_DDL, DOC_DAILY_VIEWS_DDL, DOC_LIKE_VOTES_DDL, ...INDEXNOW_DDL,
+];
