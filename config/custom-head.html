@@ -13,3 +13,27 @@
       y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
   })(window, document, "clarity", "script", "vsgob7ef7p");
 </script>
+
+<!-- 首页使用站点已有的搜索弹窗。事件委托兼容从文档页返回首页。 -->
+<script>
+  (() => {
+    const menu = () => document.querySelector(".maomi-home .home-nav button");
+    document.addEventListener("click", (event) => {
+      const button = menu();
+      if (!button) return;
+      const expand = button.contains(event.target) && button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(expand));
+      if (event.target.closest('.maomi-home [data-action="search"]')) {
+        document.querySelector('header [data-header-tool="search"] > button')?.click();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const button = menu();
+      if (button?.getAttribute("aria-expanded") === "true") {
+        button.setAttribute("aria-expanded", "false");
+        button.focus();
+      }
+    });
+  })();
+</script>

@@ -1,87 +1,527 @@
 ---
 title: 猫咪文档
-description: 技术教程与专题专栏
+description: 痴者工良的技术专栏，分享 C#、云原生与 AI 开发实践。
 ---
 
-<style>.home-doc-link{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease;}.home-doc-link:hover,.home-doc-link:focus-visible{background:color-mix(in srgb,var(--bg-primary) 82%,var(--accent-600) 18%);}.home-doc-link:focus-visible{outline:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-600) 30%,transparent);}.home-doc-link strong,.home-doc-link span{transition:color .18s ease;}.home-doc-link:hover strong,.home-doc-link:focus-visible strong{color:var(--accent-700);}</style>
-<div style="position:relative;left:50%;transform:translateX(-50%);width:min(1320px,calc(100vw - 56px));display:grid;gap:40px;color:var(--text-primary);font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;">
-  <section style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:40px 88px;padding:22px 0 36px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);">
-    <div style="flex:1 1 780px;min-width:0;display:grid;gap:20px;">
-      <div style="display:grid;gap:14px;">
-        <p style="margin:0;font-size:12px;font-weight:700;line-height:1.4;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-tertiary);">作者介绍</p>
-        <div style="display:grid;gap:6px;">
-          <p style="margin:0;font-family:Georgia,'Times New Roman','Songti SC','STSong',serif;font-size:48px;font-weight:700;line-height:0.98;letter-spacing:-0.055em;">痴者工良</p>
-          <p style="margin:0;font-size:16px;font-weight:600;line-height:1.55;color:var(--accent-700);">高级程序员劝退师</p>
-        </div>
-        <p style="margin:0;max-width:860px;font-size:15px;line-height:2;color:var(--text-secondary);">有趣的博主，小小程序员，业余摄影师，主要研究微服务架构、人工智能 AI、Kubernetes、Istio、DevOps 等，主要语言是 C#、Go、Python。<br />日常喜欢看书、写博客、摄影、运动、撸猫、旅游。</p><strong style="display:inline-block;min-width:84px;color:var(--text-primary);font-weight:600;">关注方向</strong>微服务架构、云原生、人工智能与工程实践。</p>
-      </div>
+<main id="top" class="maomi-home">
+  <nav class="home-nav" aria-label="首页导航">
+    <button type="button" aria-label="导航菜单" aria-controls="home-links" aria-expanded="false"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Menu"></use></svg></button>
+    <div id="home-links">
+      <a href="#top">首页</a>
+      <a href="#columns">文档专栏</a>
+      <a href="/zh/api">API 与 MCP</a>
+      <a href="#author">关于作者</a>
+      <a class="home-external" href="https://github.com/whuanle" target="_blank">GitHub</a>
+      <a class="home-external" href="https://www.whuanle.cn" target="_blank">博客</a>
     </div>
-    <figure style="flex:0 0 380px;margin:0;display:grid;gap:16px;justify-items:start;align-content:start;padding-top:2px;">
-      <p style="margin:0;font-size:12px;font-weight:700;line-height:1.4;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-tertiary);">公众号</p>
-      <img src="https://www.whuanle.cn/wp-content/uploads/2021/04/16181029121.png" alt="痴者工良公众号二维码" loading="lazy" style="display:block;width:100%;max-width:380px;height:auto;">
-      <figcaption style="margin:0;max-width:380px;font-size:14px;line-height:1.86;color:var(--text-secondary);">欢迎关注站长公众号，获取更多技术文章、专题更新与实践整理。微信扫一扫，第一时间获取更新。</figcaption>
+  </nav>
+  <section class="home-hero">
+    <img src="/docs/home/cat.svg" alt="" width="400" height="170" />
+    <h1>猫咪文档</h1>
+    <p><span>痴者工良的技术专栏，</span><span>分享 C#、云原生与 AI 开发实践。</span></p>
+    <div class="home-actions">
+      <a href="#columns">浏览专栏 <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowDown"></use></svg></a>
+      <button type="button" data-action="search"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Search"></use></svg>搜索文档</button>
+    </div>
+  </section>
+  <section id="author" class="home-author" aria-labelledby="author-name">
+    <div>
+      <h2 id="author-name">痴者工良</h2>
+      <strong>高级程序员劝退师</strong>
+      <p>程序员、博主、业余摄影师。平时用 C#、Go 和 Python，研究微服务架构、云原生和人工智能。写代码之外，喜欢看书、摄影、运动、撸猫和旅行。</p>
+      <a href="https://www.whuanle.cn" target="_blank">阅读博客 ↗</a>
+      <a href="https://github.com/whuanle" target="_blank">GitHub ↗</a>
+    </div>
+    <figure>
+      <img src="/docs/home/wechat.png" alt="微信公众号「面向云技术架构」二维码" width="412" height="157" loading="lazy" />
+      <figcaption>微信扫码关注公众号，获取专栏更新</figcaption>
     </figure>
   </section>
-  <section style="display:grid;gap:22px;">
-    <div style="display:grid;gap:8px;">
-      <p style="margin:0;font-size:30px;font-weight:700;line-height:1.4;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-tertiary);">文档专栏</p>
+  <section class="home-catalog" id="columns" aria-labelledby="catalog-title">
+    <div class="home-toolbar">
+      <h2 id="catalog-title">文档专栏</h2>
+      <fieldset aria-label="按主题筛选专栏">
+        <label><input type="radio" name="topic" value="all" />全部</label>
+        <label><input type="radio" name="topic" value="maomi" />Maomi</label>
+        <label><input type="radio" name="topic" value="csharp" />C#</label>
+        <label><input type="radio" name="topic" value="cloud" />云原生</label>
+        <label><input type="radio" name="topic" value="ai" />AI 开发</label>
+      </fieldset>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);background:linear-gradient(180deg, color-mix(in srgb, var(--bg-primary) 18%, transparent), transparent 38%);">
-      <a class="home-doc-link" href="/zh/istio" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 0;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Istio</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">服务网格与流量治理</span>
+    <div class="home-cards">
+      <a href="/zh/maomi_framework" data-topic="maomi">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Layers"></use></svg></i>
+        <h3>Maomi 开发框架</h3>
+        <p>从模块化到自动服务注册，拆解 .NET 框架设计。</p>
       </a>
-      <a class="home-doc-link" href="/zh/kubernetes" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Kubernetes</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">云原生基础设施与编排</span>
+      <a href="/zh/threads" data-topic="csharp">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="purple" aria-hidden="true">C#</i>
+        <h3>C# 多线程</h3>
+        <p>用代码示例讲解线程同步、异步任务与并发控制。</p>
       </a>
-      <a class="home-doc-link" href="/zh/maomi_framework" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 0 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Maomi 开发框架</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">简洁易读的框架设计实践</span>
+      <a href="/zh/learn_ai_agent" data-topic="ai">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="teal"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Bot"></use></svg></i>
+        <h3>AI Agent 开发</h3>
+        <p>从调用模型到接入知识库，动手构建智能体。</p>
       </a>
-      <a class="home-doc-link" href="/zh/maomi_mq" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 0;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Maomi.MQ</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">消息队列客户端与通信能力</span>
+      <a href="/zh/kubernetes" data-topic="cloud">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ShipWheel"></use></svg></i>
+        <h3>Kubernetes</h3>
+        <p>搭建集群，学习容器编排、应用部署与运维。</p>
       </a>
-      <a class="home-doc-link" href="/zh/learnkafka" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Kafka</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">消息流处理与完整认知建立</span>
+      <a href="/zh/istio" data-topic="cloud">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="cyan"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Network"></use></svg></i>
+        <h3>Istio</h3>
+        <p>用服务网格管理流量，跟踪服务间的请求。</p>
       </a>
-      <a class="home-doc-link" href="/zh/threads" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 0 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">C# 多线程</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">线程、任务与同步机制实战</span>
+      <a href="/zh/learnkafka" data-topic="cloud">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="orange"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Workflow"></use></svg></i>
+        <h3>Kafka</h3>
+        <p>理解消息分区、生产者与消费者组的工作原理。</p>
       </a>
-      <a class="home-doc-link" href="/zh/csharp_reflect" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 0;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">C# 反射</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">运行时能力与动态类型处理</span>
+      <a href="/zh/maomi_tomarkdown" data-topic="maomi" id="maomi-llm">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="teal"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#FileText"></use></svg></i>
+        <h3>Maomi.ToMarkdown</h3>
+        <p>将 PDF、Office 和网页转为 Markdown，提取图片并切分文本。</p>
       </a>
-      <a class="home-doc-link" href="/zh/cs_expression" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">C# 表达式树</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">动态代码构建与业务落地</span>
+      <a href="/zh/maomi_runtime" data-topic="maomi">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="purple"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Cpu"></use></svg></i>
+        <h3>Maomi.LLM.Runtime</h3>
+        <p>用 C# 在 CPU 上运行 OCR、向量检索和翻译模型。</p>
       </a>
-      <a class="home-doc-link" href="/zh/cs_pytorch" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 0 24px 28px;border-bottom:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">C# 深度学习</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">TorchSharp 与视觉基础实践</span>
+      <a href="/zh/maomi_mq" data-topic="maomi">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#MessagesSquare"></use></svg></i>
+        <h3>Maomi.MQ</h3>
+        <p>发布和消费消息，配置路由与事件总线。</p>
       </a>
-      <a class="home-doc-link" href="/zh/maomiagent" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 0;border-bottom:0;text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">MaomiAgent</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">个人桌面智能助手与任务管理</span>
+      <a href="/zh/csharp_reflect" data-topic="csharp">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="cyan"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Scan"></use></svg></i>
+        <h3>C# 反射</h3>
+        <p>在运行时读取类型信息、创建实例和调用方法。</p>
       </a>
-      <a class="home-doc-link" href="/zh/ai_agent" style="display:grid;gap:8px;align-content:start;min-height:122px;padding:22px 28px 24px 28px;border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);text-decoration:none;color:inherit;">
-        <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">AI Agent 开发</strong>
-        <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">LLM 应用与智能体实践</span>
+      <a href="/zh/cs_expression" data-topic="csharp">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="orange"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#GitFork"></use></svg></i>
+        <h3>C# 表达式树</h3>
+        <p>用表达式树动态构建、编译和执行代码。</p>
       </a>
-      <div style="border-left:1px solid color-mix(in srgb, var(--border-default) 78%, transparent);"></div>
-      <div id="maomi-llm" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));scroll-margin-top:var(--site-header-height);">
-        <a class="home-doc-link" href="/zh/maomi_tomarkdown" style="display:grid;gap:8px;align-content:start;overflow-wrap:anywhere;min-height:122px;padding:22px 28px 24px 0;border-top:1px solid var(--border-default);text-decoration:none;color:inherit;">
-          <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Maomi.ToMarkdown</strong>
-          <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">文档转换、图片导出与文本分片</span>
-        </a>
-        <a class="home-doc-link" href="/zh/maomi_runtime" style="display:grid;gap:8px;align-content:start;overflow-wrap:anywhere;min-height:122px;padding:22px 28px 24px;border-top:1px solid var(--border-default);border-left:1px solid var(--border-default);text-decoration:none;color:inherit;">
-          <strong style="font-size:20px;line-height:1.24;letter-spacing:-0.035em;">Maomi.LLM.Runtime</strong>
-          <span style="font-size:14px;line-height:1.8;color:var(--text-secondary);">CPU 推理、模型选型与性能评测</span>
-        </a>
-      </div>
+      <a href="/zh/cs_pytorch" data-topic="csharp">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="purple"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#BrainCircuit"></use></svg></i>
+        <h3>C# 深度学习</h3>
+        <p>用 TorchSharp 学习神经网络与计算机视觉。</p>
+      </a>
+      <a href="/zh/maomiagent" data-topic="ai maomi">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#SquareTerminal"></use></svg></i>
+        <h3>MaomiAgent</h3>
+        <p>配置桌面智能助手，接入工具并管理日常任务。</p>
+      </a>
+      <a href="/zh/moai" data-topic="ai">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="teal"><svg width="18" height="18" aria-hidden="true"><use href="/docs/home/icons.svg#Boxes"></use></svg></i>
+        <h3>MoAI</h3>
+        <p>将企业知识库、知识图谱和业务插件接入智能体。</p>
+      </a>
     </div>
   </section>
-</div>
+</main>
+
+<style>
+/* 只在自定义首页取代模块菜单，保留服务内置的搜索和主题控件。 */
+div:has(> div > main.maomi-home) { max-width: none; padding: 0; }
+.maomi-home { background-color: var(--bg-primary); }
+body:has(.maomi-home) header:has([data-header-tool="search"]) {
+  --edge: max(32px, (100% - 1120px) / 2);
+  & > div { padding-inline: var(--edge); }
+  & > div > div { min-height: 64px; display: flex; justify-content: space-between; }
+  & a[title="返回首页"] { font-size: 18px; font-weight: 700; }
+  & a[title="返回首页"] span { display: block; }
+  & a[title="返回首页"] img { width: 32px; height: 32px; }
+  & nav, & [data-header-tool="api"], & [data-header-tool="search"] > button :is(kbd, span span) { display: none; }
+  & [data-header-tool="search"] > button {
+    width: 36px; min-width: 0; padding: 0; justify-content: center;
+    background: none; border: 0; color: var(--text-secondary);
+  }
+  & [data-header-tool="search"] > button svg { width: 19px; height: 19px; }
+  & [data-header-tool="search"] > button:hover { background: var(--bg-hover); }
+  @media (min-width: 1024px) {
+    & nav + div > div:first-child { display: flex; padding-right: 6px; border-right: 1px solid var(--line, var(--border-default)); }
+  }
+  @media (max-width: 1023px) {
+    & > div { padding-right: calc(var(--edge) + 40px); }
+  }
+  @media (max-width: 767px) { --edge: 20px; }
+}
+
+.home-nav {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: var(--site-header-height);
+  display: flex;
+  align-items: center;
+  z-index: 51;
+  font-size: 14px;
+}
+.home-nav button, .home-nav .home-external,
+body:has(header [data-header-tool="search"] input) .home-nav { display: none; }
+.home-nav div { display: flex; gap: 8px; }
+.home-nav a {
+  padding: 7px 16px;
+  white-space: nowrap;
+  border-radius: 30px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.home-nav a:hover { color: var(--ink); background: var(--bg-hover); }
+.home-nav a:first-child { color: var(--accent-700); background: var(--accent-50); }
+@media (max-width: 1023px) {
+  .home-nav { left: auto; right: var(--gutter); transform: none; }
+  .home-nav button { display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer; }
+  .home-nav .home-external { display: block; }
+  .home-nav div {
+    display: none;
+    position: fixed;
+    inset: var(--site-header-height) 0 auto;
+    max-height: calc(100dvh - var(--site-header-height));
+    overflow: auto;
+    padding: 16px;
+    gap: 4px;
+    flex-direction: column;
+    background: var(--bg-primary);
+    box-shadow: 0 8px 16px #152d511a;
+  }
+  .home-nav button[aria-expanded="true"] + div { display: flex; }
+}
+
+.maomi-home {
+  --ink: #151e32;
+  --muted: #606b7e;
+  --line: #e2e7ef;
+  --blue: #1566e7;
+  --wash: #f2f6fb;
+  --tile: #fff;
+  --glow: #e4f1ff;
+  --grid: #93b9ec35;
+  --gutter: 32px;
+  color: var(--ink);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  scroll-margin-top: var(--site-header-height);
+  padding-bottom: 64px;
+}
+
+.dark .maomi-home {
+  --ink: #f2f6ff;
+  --muted: #adb8c9;
+  --line: #313844;
+  --blue: #88baff;
+  --wash: #20252e;
+  --tile: #181b21;
+  --glow: #122c50;
+  --grid: #749cdb24;
+}
+
+.maomi-home :is(section, [id]) {
+  scroll-margin-top: calc(var(--site-header-height) + 28px);
+}
+
+.maomi-home :focus-visible, .home-toolbar label:has(:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.home-hero {
+  isolation: isolate;
+  position: relative;
+  text-align: center;
+  padding: 44px 20px 52px;
+  background: radial-gradient(ellipse 60% 73% at 50% 28%, var(--glow), transparent 98%);
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 38px 38px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 58% 78% at 50% 10%, #000 15%, transparent 100%);
+}
+
+.home-hero img {
+  margin-inline: auto;
+  width: 368px;
+}
+
+.home-hero h1 {
+  font-size: clamp(44px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: .035em;
+  margin: 10px 0 18px;
+}
+
+.home-hero p {
+  font-size: 19px;
+  line-height: 1.75;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.home-hero p span { display: inline-block; }
+
+.home-actions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.home-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  padding-inline: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .18s, transform .18s;
+}
+
+.home-actions a {
+  color: #fff;
+  background: #1269ef;
+  box-shadow: 0 4px 12px #0066ff38, inset 0 1px 0 #ffffff30;
+}
+
+.home-actions a svg { width: 18px; }
+.home-actions a:hover { background: #0058d8; }
+
+.home-actions button {
+  background: var(--tile);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 2px 4px #1a355008;
+}
+
+.home-actions button:hover { background: var(--wash); }
+
+.home-catalog, .home-author {
+  width: min(1120px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.home-toolbar, .home-author {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.maomi-home h2 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.home-toolbar fieldset {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--wash);
+}
+
+.home-toolbar label {
+  position: relative;
+  padding: 6px 17px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+}
+
+.home-toolbar label:hover { color: var(--ink); }
+
+.home-toolbar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.home-toolbar fieldset:not(:has(:checked)) label:first-child,
+.home-toolbar label:has(:checked) {
+  color: var(--blue);
+  font-weight: 600;
+  background: var(--tile);
+  box-shadow: 0 1px 5px #152d511c;
+}
+
+.home-catalog:has([value="maomi"]:checked) a:not([data-topic~="maomi"]),
+.home-catalog:has([value="cloud"]:checked) a:not([data-topic~="cloud"]),
+.home-catalog:has([value="csharp"]:checked) a:not([data-topic~="csharp"]),
+.home-catalog:has([value="ai"]:checked) a:not([data-topic~="ai"]) {
+  display: none;
+}
+
+.home-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.home-cards a {
+  flex: 1 1 calc((100% - 36px) / 3);
+  min-width: 0;
+  position: relative;
+  color: inherit;
+  background: var(--tile);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #21457406;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.home-cards a > svg {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: #94a0b2;
+}
+
+.home-cards a:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  box-shadow: 0 8px 24px #1553a512;
+}
+
+.home-cards a:is(:hover, :focus-visible) > :is(h3, svg) {
+  color: var(--blue);
+}
+
+.home-cards .blue { --icon: #2369ec; }
+.home-cards .teal { --icon: #009b80; }
+.home-cards .purple { --icon: #8050e5; }
+.home-cards .orange { --icon: #e97716; }
+.home-cards .cyan { --icon: #078fcb; }
+
+.home-cards i {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  font: 750 23px/1 "Segoe UI", sans-serif;
+  color: var(--icon);
+  background: color-mix(in srgb, var(--icon) 10%, var(--tile));
+}
+
+.dark .home-cards i {
+  color: color-mix(in srgb, var(--icon) 55%, white);
+  background: color-mix(in srgb, var(--icon) 22%, var(--tile));
+}
+
+.home-cards i svg { width: 26px; height: 26px; }
+
+.home-cards h3 {
+  margin: 18px 0 6px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.home-cards p, .home-author p, .home-author figcaption {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+
+.home-author {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+  padding-bottom: 32px;
+  gap: 36px;
+}
+
+.home-author > div { max-width: 680px; }
+.home-author h2 { display: inline; margin-right: 12px; }
+.home-author strong { color: var(--muted); font-size: 14px; font-weight: 500; }
+.home-author p { margin: 10px 0; font-size: 15px; }
+.home-author a { color: var(--blue); margin-right: 20px; font-weight: 600; }
+.home-author a:hover { text-decoration: underline; }
+.home-author figure { width: min(100%, 280px); flex-shrink: 0; text-align: center; }
+.home-author img { border-radius: 14px; }
+.home-author figcaption { margin-top: 8px; font-size: 13px; }
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .home-cards a:hover { transform: translateY(-3px); }
+  .home-actions :is(a, button):hover { transform: translateY(-1px); }
+}
+
+@media (min-width: 961px) {
+  .home-catalog:has([value="csharp"]:checked) .home-cards a { flex-basis: calc(50% - 9px); }
+}
+
+@media (max-width: 960px) {
+  .home-cards a { flex-basis: calc(50% - 9px); }
+  .home-hero { padding-block: 40px 48px; }
+  .home-hero img { width: 320px; }
+}
+
+@media (max-width: 767px) {
+  .maomi-home { --gutter: 20px; padding-bottom: 40px; }
+  .home-hero { padding-block: 32px 40px; }
+  .home-hero img { width: 285px; }
+  .home-hero h1 { margin-block: 8px 14px; }
+  .home-hero p { font-size: 16px; }
+  .home-actions { gap: 10px; margin-top: 22px; }
+  .home-actions :is(a, button) { padding-inline: 18px; gap: 6px; font-size: 14px; height: 43px; }
+  .maomi-home h2 { font-size: 22px; }
+  .home-toolbar, .home-author { flex-direction: column; align-items: start; }
+  .home-toolbar { gap: 14px; }
+  .home-toolbar fieldset { width: 100%; }
+  .home-toolbar label { flex: 1 1 auto; padding: 8px 3px; font-size: 13px; }
+  .home-cards { margin-top: 16px; gap: 14px; }
+  .home-author { margin-bottom: 28px; padding-bottom: 26px; gap: 18px; }
+  .home-author figure { align-self: center; }
+}
+
+@media (max-width: 620px) {
+  .home-cards a { flex-basis: 100%; padding: 18px 20px; }
+  .home-cards i { display: inline-grid; width: 38px; height: 38px; border-radius: 11px; font-size: 19px; vertical-align: middle; }
+  .home-cards i svg { width: 22px; height: 22px; }
+  .home-cards h3 { display: inline-block; max-width: calc(100% - 72px); margin: 0 0 0 8px; vertical-align: middle; font-size: 17px; }
+  .home-cards p { margin-top: 10px; }
+  .home-cards a > svg { top: 18px; right: 16px; width: 16px; }
+}
+
+@media (max-width: 350px) {
+  .home-cards a { padding-inline: 14px; }
+  .home-cards h3 { font-size: 15px; }
+  .home-cards a > svg { right: 10px; }
+}
+</style>

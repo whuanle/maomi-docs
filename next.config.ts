@@ -122,6 +122,25 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      ...Object.entries({
+        "08-baseline": "appendix/04-benchmarks",
+        "09-ocr-eval": "04-ocr",
+        "11-translation-eval": "06-translation",
+        "12-reproduce": "appendix/04-benchmarks",
+        "13-deploy": "appendix/05-deploy",
+        "14-extend": "03-runtime",
+      }).flatMap(([from, to]) => [
+        ...["", ".md"].map((suffix) => ({
+          source: `/zh/maomi_runtime/${from}${suffix}`,
+          destination: `/zh/maomi_runtime/${to}`,
+          permanent: true,
+        })),
+        ...["/docs", "/api/docs"].map((prefix) => ({
+          source: `${prefix}/maomi_runtime/${from}.md`,
+          destination: `${prefix}/maomi_runtime/${to}.md`,
+          permanent: true,
+        })),
+      ]),
       ...["/zh/api/README", "/zh/api/README.md"].map((source) => ({
         source,
         destination: "/zh/api",
