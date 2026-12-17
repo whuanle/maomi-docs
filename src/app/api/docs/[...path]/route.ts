@@ -8,6 +8,8 @@ import {
   isCrossOriginReadableAsset,
   resolveDocAsset,
 } from "@/lib/docs-asset";
+import { getSiteUrl } from "@/lib/site-url";
+import { canonicalPath } from "@/lib/doc-links";
 import { isHotlinkBlocked } from "@/lib/hotlink";
 
 const VERSIONED_ASSET_CACHE_CONTROL = "public, max-age=31536000, s-maxage=31536000, immutable";
@@ -43,6 +45,11 @@ export async function GET(
   const headers = buildBaseHeaders(ext);
   const etag = createEtag(size, mtimeMs);
 
+  if (ext === ".md") {
+    const base = await getSiteUrl();
+    const page = canonicalPath("/zh/" + pathSegments.map(encodeURIComponent).join("/"));
+    if (base) headers.set("Link", `<${base}${page}>; rel="canonical"`);
+  }
   headers.set("Content-Type", contentType);
   headers.set("Cache-Control", getCacheControl(ext));
   headers.set("Last-Modified", new Date(mtimeMs).toUTCString());

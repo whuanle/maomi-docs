@@ -161,6 +161,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/:key([a-zA-Z0-9-]{8,128}).txt",
+        destination: "/api/indexnow/:key",
+      },
+      {
         source: "/docs/:path*",
         destination: "/api/docs/:path*",
       },

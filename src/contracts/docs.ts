@@ -41,7 +41,7 @@ export interface DocCatalogModule {
   title: string;
   description?: string;
   docCount: number;
-  docs: Array<{ title: string; path: string }>;
+  docs: Array<Pick<DocContentResult, "title" | "searchTitle" | "path" | "summary" | "canonicalUrl" | "markdownUrl">>;
 }
 
 export interface DocCatalogResult {
@@ -52,6 +52,10 @@ export interface DocCatalogResult {
 }
 
 export interface DocContentResult {
+  searchTitle: string;
+  canonicalUrl: string;
+  markdownUrl: string;
+  summary: string;
   title: string;
   path: string;
   module: string;
@@ -82,7 +86,7 @@ export function parseDocPath(
   }
 
   const parts = trimmed.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
-  if (parts.length < 3) {
+  if (parts.length < 2) {
     return null;
   }
 

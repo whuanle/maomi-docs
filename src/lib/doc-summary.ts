@@ -1,77 +1,66 @@
-/**
- * 文档摘要提取。
- *
- * 用于 SEO meta description、llms.txt 索引、OpenGraph 描述等。
- * 保留可读性，仅做轻度清洗（去 frontmatter、代码块、markdown 符号），
- * 与 search.ts 的 normalizeSearchText 思路一致但更克制。
- */
-
-const DEFAULT_SUMMARY_LIMIT = 120;
-
-/**
- * 从 markdown 原文（含 frontmatter）提取一段纯文本摘要。
- *
- * 跳过标题行（# / ## / ### 等）、作者/日期声明行，取首个实质性段落。
- */
-export function extractDocSummary(
-  contentRaw: string,
-  limit = DEFAULT_SUMMARY_LIMIT,
-): string {
-  if (!contentRaw) {
-    return "";
-  }
-
-  const body = stripFrontmatter(contentRaw);
-  // 在清洗前去标题行，便于准确识别 ATX 标题（# 前缀）
-  let summary = "";
-  for (const line of body.split("\n")) {
-    const text = line.trim();
-    if (!text || /^#{1,6}\s/.test(text) || /^(=+|-{2,})$/.test(text)) continue;
-    if (/^(作者|来源|日期|更新时间|created|updated)\s*[:：]/i.test(text) || isBlankOrNoise(text)) continue;
-    summary = cleanMarkdownLine(text).replace(/\s+/g, " ").trim();
-    break;
-  }
-  return truncateSummary(summary, limit);
-}
+import { stripFrontmatter } from "./markdown";
+export { stripFrontmatter };
 
 export function truncateSummary(summary: string, limit: number) {
-  if (summary.length <= limit) {
-    return summary;
-  }
-
-  const truncated = summary.slice(0, limit).trim();
-  return truncated.endsWith("。") || truncated.endsWith(".") || truncated.endsWith("…")
-    ? truncated
-    : `${truncated}…`;
+  const chars = Array.from(summary);
+  if (chars.length <= limit) return summary;
+  const prefix = chars.slice(0, limit).join("").trim();
+  const end = Math.max(prefix.lastIndexOf("。"), prefix.lastIndexOf("！"), prefix.lastIndexOf("？"));
+  return end >= limit * 0.55 ? prefix.slice(0, end + 1) : prefix + "…";
 }
 
-/**
- * 去除 frontmatter（--- ... ---），返回 markdown 正文。
- */
-export function stripFrontmatter(content: string): string {
-  return content.replace(/^---[\s\S]*?---\s*/, "");
-}
-
-/** 判断一行是否为空或纯噪声（HTML 标签、分隔线、图片等）。 */
-function isBlankOrNoise(line: string): boolean {
-  if (!line) return true;
-  // 纯 HTML 标签（<img>、<center>、<br> 等）
-  if (/^<[^>]+>\s*$/.test(line)) return true;
-  // 纯分隔线
-  if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) return true;
-  return false;
-}
-
-function cleanMarkdownLine(line: string): string {
-  return line
-    // 去代码围栏行
-    .replace(/^\s*```.*$/g, "")
-    // 去图片
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    // 链接保留文本
+function plain(line: string) {
+  return line.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    // 去行首强调/引用符号
-    .replace(/^\s{0,3}(>\s*)?/, "")
-    // 去行内强调符号
-    .replace(/[*_`~]/g, "");
+    .replace(/<[^>]+>/g, "").replace(/^[>\s+-]+/, "")
+    .replace(/[*`~]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function summarize(raw: string, description?: string) {
+  let heading = "";
+  const topics: string[] = [];
+  let fence = "";
+  let code = false;
+  let table = false;
+  let length = 0;
+  const paragraphs: string[] = [];
+  const body = stripFrontmatter(raw).replace(/<!--[\s\S]*?-->/g, "");
+  for (const line of body.split(/\r?\n/)) {
+    const value = line.trim();
+    if (!value) continue;
+    if (fence) {
+      if (value.startsWith(fence) && !value.split(fence[0]).join("").trim()) fence = "";
+      else code = true;
+      continue;
+    }
+    const marker = /^(`{3,}|~{3,})/.exec(value);
+    if (marker) { fence = marker[1]; continue; }
+    if (/^#{1,6}\s/.test(value)) {
+      if (!heading && /^#\s/.test(value)) heading = plain(value.slice(1));
+      if (/^##+\s/.test(value) && topics.length < 4) {
+        const topic = plain(value.replace(/^#+\s+/, "")).replace(/^[^\p{L}\p{N}]+/u, "");
+        if (topic.length >= 4 && topic.length < 24 && !/^(?:导读|参考|前言|注意事项|基本概念|学习目标)/.test(topic)) topics.push(topic);
+      }
+      continue;
+    }
+    if (/^\|.*\|/.test(value) && /[\p{L}\p{N}]/u.test(value)) table = true;
+    if (length >= 110) {
+      if (topics.length >= 4) break;
+      continue;
+    }
+    const text = plain(value);
+    if (/^.{0,40}(?:仓库|博客|地址)[：:]\s*https?:\/\//i.test(text)) continue;
+    if (!text || !/[\p{L}\p{N}]/u.test(text) || /^(?:\[toc\]|本章待写|待补充|TODO|暂无内容)$/i.test(text)
+      || /^(?:作者(?:博客地址)?|来源|日期|更新时间|created|updated|在线阅读|教程地址|原文地址)\s*[:：]/i.test(text)
+      || /^(?:https?:\/\/|\||注意：本文使用 AI 撰写|[a-z]+:\/\/)/i.test(text)
+      || (text.length < 30 && /暂时未完成[。.]?$/.test(text))
+      || (text.length < 20 && /[:：]$/.test(text))) continue;
+    // 很长的背景介绍容易覆盖文章主题。给第二段的具体内容留出空间。
+    const firstSentence = text.indexOf("。");
+    paragraphs.push(!paragraphs.length && text.length > 150 && firstSentence > 34 && firstSentence < 100
+      ? text.slice(0, firstSentence + 1) : text);
+    length += paragraphs[paragraphs.length - 1].length;
+  }
+  const summary = truncateSummary((description && plain(description)) || paragraphs.join(" "), 150);
+  return { heading, topics, summary, indexable: Boolean(paragraphs.length || code || table || /!\[.*?\]\(|<(img|video|table)\b/i.test(body)) };
 }

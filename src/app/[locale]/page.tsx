@@ -10,14 +10,17 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const [siteConfig, absoluteUrl] = await Promise.all([
+  const [{ frontmatter }, siteConfig, absoluteUrl] = await Promise.all([
+    loadHomePageMdx(),
     getSiteConfig(),
     getAbsoluteUrl(`/${locale}`),
   ]);
 
+  const title = frontmatter.title || siteConfig.title;
+  const description = frontmatter.description || siteConfig.description;
   return {
-    title: siteConfig.title,
-    description: siteConfig.description,
+    title: { absolute: title },
+    description,
     alternates: absoluteUrl ? { canonical: absoluteUrl } : undefined,
     openGraph: absoluteUrl
       ? {
@@ -25,14 +28,14 @@ export async function generateMetadata({
           locale: "zh_CN",
           url: absoluteUrl,
           siteName: siteConfig.title,
-          title: siteConfig.title,
-          description: siteConfig.description,
+          title,
+          description,
         }
       : undefined,
     twitter: {
       card: "summary_large_image",
-      title: siteConfig.title,
-      description: siteConfig.description,
+      title,
+      description,
     },
   };
 }

@@ -201,3 +201,38 @@ test("清除 iframe 的原始回退文本，保留可用的播放器属性", asy
     src: "//player.example.org", loading: "lazy", referrerPolicy: "no-referrer",
   });
 });
+
+test("模块根与章节 README 分离，AI 目录、原文、缓存随发布内容更新", async () => {
+  const { listCatalog, readDoc } = await import("../src/lib/docs-api");
+  const { GET } = await import("../src/app/llms.txt/route");
+  const { loadDocPage } = await import("../src/lib/docs");
+  const saved = await fs.readFile(join(dir, "map.json"));
+  try {
+    await fs.mkdir(join(dir, "part"));
+    await fs.writeFile(join(dir, "part/map.json"), '[{"file":"README.md","title":"导读"}]');
+    await fs.writeFile(join(dir, "part/README.md"), "# 章节简介\n\n阅读章节。");
+    await fs.writeFile(join(dir, "README.md"), "# 文档说明\n\n这是模块介绍。");
+    await fs.writeFile(join(dir, "map.json"), '[{"file":"part","title":"第一章：章节简介"},{"file":"README.md","title":"文档说明"}]');
+    const home = await loadDocPage("zh", "book");
+    assert.equal(home?.doc?.sourcePath, "/zh/book/README");
+    assert.equal(home?.doc?.urlPath, "/zh/book");
+    assert.equal((await readDoc({ path: "/zh/book" }))?.markdownUrl.endsWith("/docs/book/README.md"), true);
+    const listing = await listCatalog("zh");
+    assert.deepEqual(listing.modules[0].docs.map((d) => d.path), ["/zh/book/part/README", "/zh/book"]);
+    const request = (etag = "") => new NextRequest("http://localhost/llms.txt", { headers: { "If-None-Match": etag } });
+    const first = await GET(request());
+    const tag = first.headers.get("etag")!;
+    assert.ok(tag);
+    assert.match(await first.text(), /章节简介 - Guide/);
+    reads.mock.resetCalls();
+    assert.equal((await GET(request(tag))).status, 304);
+    assert.equal(markdownReads(), 0);
+    await fs.writeFile(join(dir, "README.md"), "# 文档说明\n\n更新后的介绍。");
+    const changed = await GET(request(tag));
+    assert.equal(changed.status, 200);
+    assert.match(await changed.text(), /更新后的介绍/);
+    assert.notEqual(changed.headers.get("etag"), tag);
+  } finally {
+    await fs.writeFile(join(dir, "map.json"), saved);
+  }
+});

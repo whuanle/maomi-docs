@@ -1,4 +1,5 @@
 import { getDocBySlug, getDocMetadata, publishedDirectories, type DocItem } from "@/lib/docs";
+import { getSiteUrl } from "./site-url";
 import { stripFrontmatter } from "@/lib/doc-summary";
 import {
   MAX_DOC_CONTENT_CHARS, MAX_DOCS_PER_MODULE, MAX_TOTAL_DOCS,
@@ -21,6 +22,7 @@ export function listCatalog(locale: string) {
 }
 
 async function buildDocCatalogIndex(locale: string): Promise<DocCatalogResult> {
+  const base = await getSiteUrl();
   const result: DocCatalogModule[] = [];
   let emitted = 0;
   let truncated = false;
@@ -29,18 +31,21 @@ async function buildDocCatalogIndex(locale: string): Promise<DocCatalogResult> {
     if (!refs.length) continue;
     const room = Math.min(MAX_DOCS_PER_MODULE, MAX_TOTAL_DOCS - emitted);
     const docs: DocCatalogModule["docs"] = [];
-    for (const ref of refs.slice(0, room)) {
+    for (const ref of refs) {
+      if (docs.length === room) { truncated = true; break; }
       const meta = await getDocMetadata(ref);
-      if (meta) docs.push({ title: meta.frontmatter.title || ref.displayName, path: ref.urlPath });
+      if (meta?.indexable) docs.push({
+        title: meta.title, searchTitle: meta.searchTitle, path: ref.urlPath, summary: meta.shortSummary,
+        canonicalUrl: base + ref.urlPath, markdownUrl: base + ref.markdownPath,
+      });
     }
     emitted += docs.length;
-    if (docs.length < refs.length) truncated = true;
 
     result.push({
       id: moduleMeta.id,
       title: moduleMeta.title,
       ...(moduleMeta.description ? { description: moduleMeta.description } : {}),
-      docCount: refs.length,
+      docCount: docs.length,
       docs,
     });
   }
@@ -48,16 +53,17 @@ async function buildDocCatalogIndex(locale: string): Promise<DocCatalogResult> {
   return { locale, modules: result, truncated };
 }
 
-/** 去掉 frontmatter 并截断正文，返回可直接交给 AI 的结构化结果。 */
-function formatDocContent(doc: DocItem): DocContentResult {
+async function formatDocContent(doc: DocItem): Promise<DocContentResult> {
+  const base = await getSiteUrl();
   const body = stripFrontmatter(doc.contentRaw).trim();
   const truncated = body.length > MAX_DOC_CONTENT_CHARS;
   const content = truncated
-    ? `${body.slice(0, MAX_DOC_CONTENT_CHARS)}\n\n[内容已截断，完整内容请访问：${doc.urlPath}]`
+    ? `${body.slice(0, MAX_DOC_CONTENT_CHARS)}\n\n[内容已截断，完整内容请访问：${base + doc.markdownPath}]`
     : body;
 
   return {
-    title: doc.frontmatter.title || doc.displayName,
+    title: doc.title, searchTitle: doc.searchTitle,
+    summary: doc.summary, canonicalUrl: base + doc.urlPath, markdownUrl: base + doc.markdownPath,
     path: doc.urlPath,
     module: doc.moduleId,
     moduleId: doc.moduleId,

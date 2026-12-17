@@ -13,7 +13,7 @@ export function StructuredData({ data }: StructuredDataProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
     />
   );
 }
@@ -39,17 +39,9 @@ export function buildWebSiteSchema({
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: title,
-    url: siteUrl,
+    url: siteUrl + "/zh",
     description,
     inLanguage: "zh-CN",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${siteUrl}/zh?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
     publisher: author
       ? {
           "@type": "Organization",

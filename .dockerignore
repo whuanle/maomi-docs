@@ -1,6 +1,7 @@
 .git
 .gitignore
 .next
+output
 node_modules
 npm-debug.log*
 README.md

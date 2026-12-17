@@ -25,6 +25,7 @@ export interface SiteConfig {
   title: string;
   description: string;
   url?: string;
+  docAliases?: Record<string, string>;
   author?: string;
   keywords?: string[];
   headerGroups: HeaderGroup[];
@@ -216,6 +217,9 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
       url,
       author,
       keywords,
+      docAliases: Object.fromEntries(Object.entries(parsed.docAliases ?? {}).filter(([from, to]) =>
+        [from, to].every((v) => typeof v === "string" && /^\/zh\/[a-z0-9_-]+(?:\/[\w.-]+)*$/i.test(v)
+          && !v.split("/").some((part) => part === "." || part === "..")))),
       headerGroups: normalizeHeaderGroups(parsed.headerGroups),
       headerLinks: normalizeLinks(parsed.headerLinks),
       footerLinks: normalizeLinks(parsed.footerLinks),

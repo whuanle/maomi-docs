@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDocMetadata, publishedDirectories } from "@/lib/docs";
-import { getSiteConfig } from "@/lib/site-config";
-import { getSiteUrl } from "@/lib/site-url";
+import { getDocMetadata } from "@/lib/docs";
+import { prepareExport } from "@/lib/llm-export";
 import {
   checkLlmRateLimit,
   createRateLimitHeaders,
@@ -9,9 +8,6 @@ import {
 } from "@/lib/server-protection";
 
 export const dynamic = "force-dynamic";
-
-const TEXT_CACHE_CONTROL =
-  "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
 
 export async function GET(request: NextRequest) {
   // llms.txt / llms-full.txt 都是全量文档导出，共享同一个限流桶
@@ -28,10 +24,9 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const [baseUrl, siteConfig] = await Promise.all([
-    getSiteUrl(),
-    getSiteConfig(),
-  ]);
+  const { baseUrl, siteConfig, directories, headers, unchanged } = await prepareExport("index", request);
+  const responseHeaders = { ...headers, ...createRateLimitHeaders(rateLimit) };
+  if (unchanged) return new NextResponse(null, { status: 304, headers: responseHeaders });
 
   const lines: string[] = [];
 
@@ -48,7 +43,7 @@ export async function GET(request: NextRequest) {
   }
 
   // 按模块分组列出文档
-  for await (const { moduleMeta: module, docs } of publishedDirectories("zh")) {
+  for (const { moduleMeta: module, docs } of directories) {
     if (!docs.length) continue;
     lines.push(`## ${module.title}`);
     if (module.description) {
@@ -58,12 +53,12 @@ export async function GET(request: NextRequest) {
     lines.push("");
     for (const doc of docs) {
       const meta = await getDocMetadata(doc);
-      if (!meta) continue;
-      const title = meta.frontmatter.title || doc.displayName;
+      if (!meta?.indexable) continue;
+      const title = meta.searchTitle.replace(/[\[\]\\]/g, "\\$&");
       const summary = meta.shortSummary;
       const url = baseUrl ? `${baseUrl}${doc.urlPath}` : doc.urlPath;
-      const summaryText = summary ? `: ${summary}` : "";
-      lines.push(`- [${title}]${summaryText}: ${url}`);
+      const raw = baseUrl + doc.markdownPath;
+      lines.push(`- [${title}](${encodeURI(url)}) — ${summary} [Markdown](${raw})`);
     }
     lines.push("");
   }
@@ -82,8 +77,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(body, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": TEXT_CACHE_CONTROL,
-      ...createRateLimitHeaders(rateLimit),
+      ...responseHeaders,
     },
   });
 }

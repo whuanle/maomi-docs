@@ -9,18 +9,49 @@ import remarkMath from "remark-math";
 import rehypeSlug from "rehype-slug";
 import rehypeRaw from "rehype-raw";
 import rehypeKatex from "rehype-katex";
-import { rehypeSanitizeHtml } from "@/lib/rehype-sanitize-html";
+import { resolveDocHref, type DocLinks } from "@/lib/doc-links";
+import { rehypeNormalizeRaw, rehypeSanitizeHtml } from "@/lib/rehype-sanitize-html";
 import path from "path";
 import { stripFrontmatter } from "@/lib/markdown";
 import { ZoomableImage } from "./zoomable-image";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { CodeTabs } from "./doc-tabs";
 import { remarkCodeTabs } from "@/lib/remark-code-tabs";
+import type { Element, Root } from "hast";
+
+// 在最终 HTML 树上处理 Markdown、Setext 和内嵌 HTML 标题。沿用原始锚点。
+function rehypeArticleHeadings(title: string) {
+  return (tree: Root) => {
+    const first = tree.children.find((n) => n.type !== "text" || n.value.trim());
+    const primary = first?.type === "element" && /^h[1-6]$/.test(first.tagName) ? first : null;
+    const hadTitle = primary?.tagName === "h1";
+    function adjust(node: Element | Root) {
+      for (const child of node.children) {
+        if (child.type !== "element") continue;
+        if (child.tagName === "h1") child.tagName = "h2";
+        adjust(child);
+      }
+    }
+    adjust(tree);
+    const text = { type: "text" as const, value: title };
+    if (primary) {
+      const label = primary.children.map((c) => c.type === "text" ? c.value : "").join("").trim();
+      if (hadTitle || label === title || /^(导读|文档说明|README)$/i.test(label)) {
+        primary.tagName = "h1";
+        if (/^(导读|文档说明|README)$/i.test(label)) primary.children = [text];
+        return;
+      }
+    }
+    tree.children.unshift({ type: "element", tagName: "h1", properties: {}, children: [text] });
+  };
+}
 
 interface DocContentClientProps {
   content: string;
   directory: string;
   currentPath: string;
+  links: DocLinks;
+  title: string;
 }
 
 interface MarkdownNode {
@@ -139,27 +170,6 @@ function resolveAssetSrc(src: string, docBaseDir: string): string {
   return path.posix.join(docBaseDir, normalizedSrc);
 }
 
-function resolveDocHref(href: string, docRouteBasePath: string): string {
-  const trimmed = href.trim();
-
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(trimmed)) {
-    return trimmed;
-  }
-
-  const normalizedHref = trimmed.replace(/\\/g, "/");
-  const match = normalizedHref.match(/^([^?#]*)(\?[^#]*)?(#.*)?$/);
-  const relativePath = match?.[1] ?? normalizedHref;
-  const search = match?.[2] ?? "";
-  const hash = match?.[3] ?? "";
-
-  if (!/\.mdx?$/i.test(relativePath)) {
-    return trimmed;
-  }
-
-  const resolvedPath = path.posix.normalize(path.posix.join(docRouteBasePath, relativePath));
-  return `${resolvedPath}${search}${hash}`;
-}
-
 // 非 md 的相对链接指向文档库里的附属文件（如 docker-compose.yml），
 // 重写到 /docs 静态路由（由 next.config rewrites 转发到 /api/docs）供下载
 function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
@@ -178,7 +188,7 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
   return path.posix.normalize(path.posix.join(docBaseDir, relativePath));
 }
 
-export function DocContentClient({ content, directory, currentPath }: DocContentClientProps) {
+export function DocContentClient({ content, directory, currentPath, links, title }: DocContentClientProps) {
   const articleRef = useRef<HTMLDivElement>(null);
 
   // 预处理 content
@@ -320,9 +330,13 @@ export function DocContentClient({ content, directory, currentPath }: DocContent
       );
     },
     a({ href, children, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
-      const resolvedHref = href ? resolveDocHref(href, docRouteBasePath) : href;
+      const resolvedHref = href ? resolveDocHref(href, docRouteBasePath, links) : href;
 
       // 附属文件链接：走 /docs 静态路由并以下载方式打开，避免浏览器当成页面路由 404
+      if (resolvedHref === null) {
+        if (typeof window === "undefined") console.warn("[docs] 未发布的文档链接", currentPath, href);
+        return <span>{children}</span>;
+      }
       const assetHref = resolvedHref ? resolveDocAssetHref(resolvedHref, docBaseDir) : null;
       if (assetHref) {
         return (
@@ -352,7 +366,7 @@ export function DocContentClient({ content, directory, currentPath }: DocContent
     <div ref={articleRef} className="docs-prose">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks, remarkMath, remarkCodeTabs, remarkPreserveBlankLines]}
-        rehypePlugins={[rehypeSlug, rehypeRaw, rehypeSanitizeHtml, rehypeKatex]}
+        rehypePlugins={[rehypeNormalizeRaw, rehypeRaw, rehypeSanitizeHtml, rehypeSlug, [rehypeArticleHeadings, title], rehypeKatex]}
         components={markdownComponents}
       >
         {processedContent}

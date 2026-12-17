@@ -156,6 +156,17 @@ function sanitizeElement(node: HastNode) {
   }
 }
 
+// 只在原始 HTML 节点修正标签与属性间的不换行空格。代码示例保持原样。
+export function rehypeNormalizeRaw() {
+  function visit(node: HastNode) {
+    if (node.type === "raw" && node.value) {
+      node.value = node.value.replace(/(<[a-z][\w-]*)\u00a0+(?=[a-z_:][\w:.-]*\s*=)/gi, "$1 ");
+    }
+    node.children?.forEach(visit);
+  }
+  return (tree: unknown) => visit(tree as HastNode);
+}
+
 function walk(node: HastNode) {
   if (!Array.isArray(node.children)) {
     return;
@@ -171,6 +182,11 @@ function walk(node: HastNode) {
     }
 
     if (child.type === "element") {
+      // React SSR 遇到无效标签名会中断整个页面。丢弃其属性，保留文本。
+      if (!/^[a-zA-Z][a-zA-Z0-9:_.-]*$/.test(child.tagName ?? "")) {
+        child.tagName = "span";
+        child.properties = {};
+      }
       sanitizeElement(child);
     }
 

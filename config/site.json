@@ -2,6 +2,16 @@
   "title": "猫咪文档",
   "description": "探索技术文档和教程",
   "url": "https://docs.whuanle.cn",
+  "docAliases": {
+    "/zh/kubernetes/2.deploy/2.deploy": "/zh/kubernetes/2.deploy/README",
+    "/zh/kubernetes/2.deploy/4.kubeadm_prox": "/zh/kubernetes/2.deploy/4.kubeadm_proxy",
+    "/zh/maomi_mq/7opentelemetry": "/zh/maomi_mq/7.opentelemetry",
+    "/zh/moai/10.app_access": "/zh/moai/3.guide/10.app_access",
+    "/zh/moai/3.guide/2.apply/6.security_filter": "/zh/moai/2.apply/6.security_filter",
+    "/zh/threads/3.task/4.value_task": "/zh/threads/3.task/6.value_task",
+    "/zh/threads/3.task/5.workflow": "/zh/threads/3.task/4.workflow",
+    "/zh/threads/3.task/6.async_await": "/zh/threads/3.task/5.async_await"
+  },
   "author": "whuanle",
   "keywords": [
     "技术文档",

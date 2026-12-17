@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
+import { canonicalPath } from "./doc-links";
 import { cache } from "react";
 import { MODULE_ID_PATTERN } from "@/contracts/docs";
-import { extractDocSummary, truncateSummary } from "./doc-summary";
+import { summarize, truncateSummary } from "./doc-summary";
 
 const docsRoot = path.join(process.cwd(), "docs");
 const rootMapJsonPath = path.join(docsRoot, "map.json");
@@ -13,6 +15,10 @@ export interface DocRef {
   locale: string;
   displayName: string;
   urlPath: string;
+  sourcePath: string;
+  markdownPath: string;
+  moduleTitle: string;
+  sections: string[];
   version: string;
   mtime: Date;
   fileName: string;
@@ -22,6 +28,10 @@ export interface DocRef {
 
 interface DocMetadata {
   frontmatter: { title?: string; updatedAt?: string };
+  title: string;
+  searchTitle: string;
+  indexable: boolean;
+  contentHash: string;
   summary: string;
   shortSummary: string;
 }
@@ -58,6 +68,8 @@ interface BuildMapContext {
   currentSlugSegments: string[];
   docs: DocRef[];
   ancestors: Set<string>;
+  moduleTitle: string;
+  sections: string[];
 }
 
 export function normalizeSlugForLookup(slug: string[]) {
@@ -206,7 +218,7 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
       const name = item.file ?? `__group__${item.order}_${item.title}`;
       const node = { name, displayName: item.title, order: item.order };
       if (item.children) {
-        const children = await buildSidebarNodesFromMap(item.children, ctx);
+        const children = await buildSidebarNodesFromMap(item.children, { ...ctx, sections: [...ctx.sections, item.title] });
         if (children.length) nodes.push({ ...node, type: "group", children });
         continue;
       }
@@ -219,16 +231,20 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
         if (!subMap) continue;
         const children = await buildSidebarNodesFromMap(subMap, {
           ...ctx,
-          currentDirPath: filePath,
+          currentDirPath: filePath, sections: [...ctx.sections, item.title],
           currentSlugSegments: [...ctx.currentSlugSegments, item.file],
           ancestors: new Set(ctx.ancestors).add(filePath),
         });
         if (children.length) nodes.push({ ...node, type: "group", children });
       } else if (stat.isFile()) {
-        const slug = [...ctx.currentSlugSegments, item.file.replace(/\.md$/i, "")].join("/");
-        const urlPath = `/${ctx.locale}/${ctx.moduleId}/${slug}`;
+        const source = [...ctx.currentSlugSegments, item.file].join("/");
+        const slug = source.replace(/\.md$/i, "");
+        const sourcePath = `/${ctx.locale}/${ctx.moduleId}/${slug}`;
+        const urlPath = canonicalPath(`/${ctx.locale}/${ctx.moduleId}/${source}`);
         ctx.docs.push({
-          moduleId: ctx.moduleId, locale: ctx.locale, displayName: item.title, urlPath,
+          moduleId: ctx.moduleId, locale: ctx.locale, displayName: item.title, urlPath, sourcePath,
+          markdownPath: `/docs/${ctx.moduleId}/${source.split("/").map(encodeURIComponent).join("/")}`,
+          moduleTitle: ctx.moduleTitle, sections: ctx.sections,
           fileName: item.file, filePath, order: ctx.docs.length + 1, mtime: stat.mtime,
           version: [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":"),
         });
@@ -254,7 +270,7 @@ async function loadDirectory(moduleMeta: ModuleMeta, locale: string) {
   const docs: DocRef[] = [];
   const sidebarTree = await buildSidebarNodesFromMap(items, {
     moduleId, locale, currentDirPath: dir, currentSlugSegments: [], docs,
-    ancestors: new Set([dir]),
+    ancestors: new Set([dir]), moduleTitle: moduleMeta.title, sections: [],
   });
   return { moduleMeta, sidebarTree, docs };
 }
@@ -272,25 +288,48 @@ const globalDocs = globalThis as typeof globalThis & { __maomiMetadata?: Map<str
 const metadata = (globalDocs.__maomiMetadata ??= new Map<string, MetadataEntry>());
 const MAX_METADATA = 4096;
 
+function versionKey(doc: DocRef) {
+  return JSON.stringify([doc.version, doc.displayName, doc.sections, doc.moduleTitle, doc.sourcePath]);
+}
+
 function describe(doc: DocRef, raw: string): DocMetadata {
-  // gray-matter 在未传 options 时会永久缓存每个不同版本的全文。
-  const { title, updatedAt } = raw.startsWith("---") || raw.startsWith("\uFEFF---")
-    ? matter(raw, {}).data : {};
-  // 拷贝短字符串，避免 V8 的切片引用整篇 Markdown。
-  const summary = Buffer.from(extractDocSummary(raw)).toString();
+  const version = versionKey(doc);
+  const contentHash = createHash("sha256").update(raw).digest("hex");
+  const cached = metadata.get(doc.filePath);
+  if (cached?.version === version && cached.data.contentHash === contentHash) return cached.data;
+  const fields = raw.startsWith("---") || raw.startsWith("\uFEFF---") ? matter(raw, {}).data : {};
+  const field = (key: string) => typeof fields[key] === "string" ? fields[key].trim() : "";
+  const result = summarize(raw, field("description"));
+  const root = doc.urlPath !== doc.sourcePath;
+  const section = doc.sections.at(-1)?.replace(/^第[一二三四五六七八九十\d]+章[：:\s]*/, "");
+  const generic = /^(导读|文档说明|README|简介|目录)$/i;
+  const name = field("title") || doc.displayName;
+  const title = root ? doc.moduleTitle : generic.test(name)
+    ? section || (result.heading && !generic.test(result.heading) ? result.heading : doc.moduleTitle)
+    : name;
+  const context = section && !generic.test(name) && !title.includes(section) && !section.includes(title)
+    ? section : "";
+  const parts = root ? [doc.moduleTitle + " 技术文档与使用指南"]
+    : [title, title.length < 22 ? context : "", doc.moduleTitle].filter(Boolean);
+  const label = parts.filter((part, i) =>
+    !parts.slice(0, i).some((prior) => prior.toLowerCase().includes(part.toLowerCase()))).join(" - ");
+  const topic = label.length < 13 && result.topics.find((item) => !label.includes(item));
+  const searchTitle = field("seoTitle") || (topic ? `${label} · ${topic}` : label);
+  const summary = result.summary || (result.indexable ? searchTitle : "");
   const data = {
     frontmatter: {
-      ...(typeof title === "string" && { title }),
-      ...(typeof updatedAt === "string" && { updatedAt }),
+      title: field("title") || undefined,
+      updatedAt: fields.updatedAt instanceof Date ? fields.updatedAt.toISOString() : field("updatedAt") || undefined,
     },
-    summary,
+    title, searchTitle, contentHash, indexable: result.indexable,
+    summary: Buffer.from(summary).toString(),
     shortSummary: truncateSummary(summary, 80),
   };
   if (!metadata.has(doc.filePath) && metadata.size >= MAX_METADATA) {
     const oldest = metadata.keys().next().value;
     if (oldest) metadata.delete(oldest);
   }
-  metadata.set(doc.filePath, { version: doc.version, data });
+  metadata.set(doc.filePath, { version, data });
   return data;
 }
 
@@ -308,11 +347,11 @@ export async function readDocument(doc: DocRef): Promise<DocItem | null> {
 
 export async function getDocMetadata(doc: DocRef): Promise<DocMetadata | null> {
   const cached = metadata.get(doc.filePath);
-  if (cached?.version === doc.version) return cached.data;
+  if (cached?.version === versionKey(doc)) return cached.data;
   const loaded = await readDocument(doc);
   if (!loaded) return null;
-  const { frontmatter, summary, shortSummary } = loaded;
-  return { frontmatter, summary, shortSummary };
+  const { frontmatter, summary, shortSummary, title, searchTitle, indexable, contentHash } = loaded;
+  return { frontmatter, summary, shortSummary, title, searchTitle, indexable, contentHash };
 }
 
 export function documentDirectory(filePath: string) {
@@ -322,7 +361,7 @@ export function documentDirectory(filePath: string) {
 async function navigationLink(ref?: DocRef) {
   if (!ref) return null;
   const meta = await getDocMetadata(ref);
-  return meta ? { title: meta.frontmatter.title ?? ref.displayName, urlPath: ref.urlPath } : null;
+  return meta ? { title: meta.title, urlPath: ref.urlPath } : null;
 }
 
 // 用规范化后的字符串作缓存键，避免 metadata 和页面各自的 slug 数组导致未命中。
@@ -331,10 +370,10 @@ export const loadDocPage = cache(async (locale: string, moduleId: string, slug?:
   if (!directory) return null;
   const { docs, moduleMeta, sidebarTree } = directory;
   const ref = slug === undefined
-    ? docs.find((d) => d.fileName.toLowerCase() === "readme.md") ?? docs[0]
-    : docs.find((d) => d.urlPath === `/${locale}/${moduleId}/${slug}`);
+    ? docs.find((d) => d.sourcePath !== d.urlPath) ?? docs[0]
+    : docs.find((d) => d.sourcePath === `/${locale}/${moduleId}/${slug}`);
   const doc = ref ? await readDocument(ref) : null;
-  return { doc, moduleMeta, sidebarTree };
+  return { doc, moduleMeta, sidebarTree, published: docs.map((entry) => entry.urlPath) };
 });
 
 export async function getNeighbors(doc: DocItem) {
@@ -347,6 +386,6 @@ export async function getNeighbors(doc: DocItem) {
 }
 
 export async function getDocBySlug(locale: string, moduleId: string, slug: string[]) {
-  const page = await loadDocPage(locale, moduleId, normalizeSlugForLookup(slug));
+  const page = await loadDocPage(locale, moduleId, slug.length ? normalizeSlugForLookup(slug) : undefined);
   return page?.doc ?? null;
 }

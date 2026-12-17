@@ -1,3 +1,4 @@
+import { cache } from "react";
 import fs from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
@@ -29,7 +30,7 @@ async function resolveHomePageSource() {
   }
 }
 
-export async function loadHomePageMdx() {
+export const loadHomePageMdx = cache(async function loadHomePageMdx() {
   unstable_noStore();
 
   const source = await resolveHomePageSource();
@@ -41,4 +42,4 @@ export async function loadHomePageMdx() {
     content,
     frontmatter,
   };
-}
+});

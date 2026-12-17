@@ -6,12 +6,14 @@ import { DocToc } from "./doc-toc";
 import { Sidebar } from "./sidebar";
 import type { ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
-import { startsWithMarkdownHeading } from "@/lib/markdown";
+import type { DocLinks } from "@/lib/doc-links";
 
 interface DocItem {
   moduleId: string;
   locale: string;
-  displayName: string;
+  title: string;
+  moduleTitle: string;
+  links: DocLinks;
   contentRaw: string;
   frontmatter: {
     title?: string;
@@ -35,14 +37,11 @@ interface DocLayoutProps {
 }
 
 export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleStats }: DocLayoutProps) {
-  const title = doc.frontmatter.title ?? doc.displayName;
+  const title = doc.title;
   const moduleRootPath = `/${doc.locale}/${doc.moduleId}`;
-  const moduleTitle = doc.moduleId.toUpperCase();
+  const moduleTitle = doc.moduleTitle;
   const updatedAt = doc.frontmatter.updatedAt;
   const articleContainerId = "doc-article-content";
-  const showPageTitle = !startsWithMarkdownHeading(doc.contentRaw);
-  const hasTitleSection = showPageTitle || Boolean(updatedAt);
-
   return (
     <div className="flex w-full">
       <Sidebar items={sidebarItems} currentPath={currentPath} />
@@ -60,24 +59,11 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
             <span className="text-[var(--text-primary)]">{title}</span>
           </nav>
 
-          {/* Title */}
-          {hasTitleSection ? (
-            <div className="mb-6">
-              {showPageTitle ? (
-                <h1 className="min-w-0 text-4xl sm:text-5xl font-bold text-[var(--text-primary)] leading-tight">
-                  {title}
-                </h1>
-              ) : null}
-              {updatedAt && (
-                <div className="mt-2 text-xs text-[var(--text-muted)]">更新于 {updatedAt}</div>
-              )}
-            </div>
-          ) : null}
-
-          {/* Content */}
-          <div id={articleContainerId}>
-            <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath} />
-          </div>
+          {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">更新于 {updatedAt}</div>}
+          <article id={articleContainerId}>
+            <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
+              links={doc.links} title={title} />
+          </article>
 
           {/* Prev/Next Navigation */}
           <div className="mt-16 pt-8 border-t border-[var(--border-default)]">

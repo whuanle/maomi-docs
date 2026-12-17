@@ -14,8 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
     isSiteUrlConfigured(),
   ]);
 
-  const url = configured ? `${siteUrl}/zh` : undefined;
-
   return {
     metadataBase: configured ? new URL(siteUrl) : undefined,
     title: {
@@ -26,11 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: siteConfig.keywords,
     authors: siteConfig.author ? [{ name: siteConfig.author }] : undefined,
     applicationName: siteConfig.title,
-    alternates: url ? { canonical: url } : undefined,
     openGraph: {
       type: "website",
       locale: "zh_CN",
-      url,
       siteName: siteConfig.title,
       title: siteConfig.title,
       description: siteConfig.description,
@@ -41,8 +37,6 @@ export async function generateMetadata(): Promise<Metadata> {
       description: siteConfig.description,
     },
     robots: {
-      index: true,
-      follow: true,
       "max-image-preview": "large",
       "max-snippet": -1,
       "max-video-preview": -1,

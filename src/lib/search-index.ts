@@ -28,7 +28,7 @@ interface SearchRuntime {
 }
 const store = globalThis as typeof globalThis & { __maomiSearch?: SearchRuntime };
 const runtime: SearchRuntime = (store.__maomiSearch ??= { expiresAt: 0, active: 0 });
-const INDEX_VERSION = "2";
+const INDEX_VERSION = "3";
 const VERIFY_MS = 24 * 60 * 60 * 1000;
 
 async function openDatabase() {
@@ -265,7 +265,7 @@ async function updateDocuments(conn: DuckDBConnection, sources: Map<string, Sour
         }
         const hash = createHash("sha256").update(doc.contentRaw).digest("hex");
         if (hash === digest) continue;
-        const title = doc.frontmatter.title || doc.displayName;
+        const title = doc.title;
         const titles = [title, doc.displayName].map((name) => name.toLowerCase());
         const categories = source.categories.map((name) => name.toLowerCase());
         const { contentText, headings } = normalizeSearchText(doc.contentRaw);

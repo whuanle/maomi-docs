@@ -4,54 +4,21 @@ import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
-function parseDate(value: unknown): Date | undefined {
-  if (typeof value !== "string" && typeof value !== "number") {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = await getSiteUrl();
-  const now = new Date();
-  const entries: MetadataRoute.Sitemap = [];
-
-  // 首页
-  entries.push({
-    url: baseUrl ? `${baseUrl}/zh` : "/zh",
-    lastModified: now,
-    changeFrequency: "daily",
-    priority: 1.0,
-  });
-
-  entries.push({ url: `${baseUrl}/zh/api`, changeFrequency: "monthly", priority: 0.8 });
-
-  for await (const content of publishedDirectories("zh")) {
-    const { moduleMeta } = content;
-    // 模块落地页
-    const readmeDoc = content.docs.find(
-      (d) => d.fileName.toLowerCase() === "readme.md",
-    );
-    const readme = readmeDoc ? await getDocMetadata(readmeDoc) : null;
-    entries.push({
-      url: baseUrl ? `${baseUrl}/zh/${moduleMeta.id}` : `/zh/${moduleMeta.id}`,
-      lastModified: parseDate(readme?.frontmatter.updatedAt) ?? readmeDoc?.mtime ?? now,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    });
-
-    // 各文档页
-    for (const doc of content.docs) {
+  const base = await getSiteUrl();
+  if (!base) return [];
+  const entries: MetadataRoute.Sitemap = [{ url: base + "/zh" }, { url: base + "/zh/api" }];
+  const seen = new Set(entries.map((entry) => entry.url));
+  for await (const { docs } of publishedDirectories("zh")) {
+    for (const doc of docs) {
+      const url = base + doc.urlPath;
+      if (seen.has(url)) continue;
       const meta = await getDocMetadata(doc);
-      entries.push({
-        url: baseUrl ? `${baseUrl}${doc.urlPath}` : doc.urlPath,
-        lastModified: parseDate(meta?.frontmatter.updatedAt) ?? doc.mtime,
-        changeFrequency: "monthly",
-        priority: 0.6,
-      });
+      if (!meta?.indexable) continue;
+      const modified = Date.parse(meta.frontmatter.updatedAt ?? "");
+      entries.push({ url, lastModified: Number.isFinite(modified) ? new Date(modified) : doc.mtime });
+      seen.add(url);
     }
   }
-
   return entries;
 }

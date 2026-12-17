@@ -335,8 +335,10 @@ updatedAt: 2026-05-17
 
 当前会生效的常用 Frontmatter：
 
-- `title`：页面标题
-- `updatedAt`：页面右上方更新时间
+- `title` 提供文章名称，目录仍可保留“导读”等短标签
+- `seoTitle` 可选，指定搜索标题，服务自动追加站名
+- `description` 可选，未填写时从正文自动提取摘要
+- `updatedAt` 提供页面更新时间和站点地图的修改时间
 
 文档内容里的相对路径也会自动处理：
 
@@ -344,6 +346,43 @@ updatedAt: 2026-05-17
 - 相对图片路径，例如 `![图示](images/arch.png)`，会自动解析成当前文档目录下的静态资源
 
 
+
+### 页面收录与 AI 读取
+
+把 `config/site.json` 的 `url` 或 `NEXT_PUBLIC_SITE_URL` 设为公开站点根地址。首页可以在 `config/index.mdx` 的 frontmatter 设置完整的 `title` 和 `description`。没有配置域名时省略绝对 canonical 链接，站点地图为空。
+
+| 请求 | 结果 |
+| --- | --- |
+| `/zh/book/README.md`、`/zh/book/README` | 永久跳转到 `/zh/book`，沿用原来的统计键 |
+| `/zh/book/intro.md` | 永久跳转到 `/zh/book/intro` |
+| `/zh/book/part/README` | 保留章节地址 |
+| `/docs/book/intro.md` | Markdown 原文，响应头提供 HTML 主地址 |
+
+历史链接可在站点配置中加入 `"docAliases": { "/zh/book/old": "/zh/book/intro" }`。使用同模块的无后缀路径，原地址已有文档时优先展示原文。没有对应目标的模块内 Markdown 链接仅显示文字。空文件、只有标题或占位说明的页面仍可阅读，输出 `noindex`，不进入站点地图和 AI 导出。
+
+`/llms.txt` 提供主地址、摘要和原文链接，`/llms-full.txt` 每篇最多 20,000 字符。客户端可带上上次响应的 `ETag` 作为 `If-None-Match`，未变化时返回 304。REST 和 MCP 的目录与正文返回 `canonicalUrl`、`markdownUrl`、`searchTitle` 和 `summary`。`/api/content?path=/zh/book` 可读取模块首页，超过 30,000 字符时可从 `markdownUrl` 继续读取。
+
+### IndexNow 发布通知
+
+默认关闭。部署时设置公开的 HTTPS 站点根地址，持久挂载 `STATS_DIR`。多副本部署只在一个实例上启用同步。
+
+- `INDEXNOW_KEY` 是公开验证值，建议使用 32 位随机十六进制字符串。`https://你的站点/<INDEXNOW_KEY>.txt` 必须返回 200 和对应的纯文本。
+- `INDEXNOW_INTERVAL_SECONDS=300` 启用自动同步。生产服务启动 5 秒后首次检查，此后每轮结束再等 300 秒。支持 60 至 86400 的整数，留空或设为 0 关闭。仅自动同步时无需配置发布凭据。
+- 手动触发需要 `INDEXNOW_TOKEN`。这是独立的发布凭据，至少 24 个字符，只保存在服务端与部署环境。不要把验证值当成发布凭据。
+
+在容器内或部署主机上运行以下命令，端口按实际映射调整。预览不会写入基线或提交 URL。
+
+```sh
+# 预览当前变更
+curl -fsS -X POST -H "Authorization: Bearer $INDEXNOW_TOKEN" \
+  http://127.0.0.1:3000/api/indexnow
+
+# 在文档同步完成且站点健康后执行
+curl -fsS -X POST -H "Authorization: Bearer $INDEXNOW_TOKEN" \
+  'http://127.0.0.1:3000/api/indexnow?mode=sync'
+```
+
+第一次同步只保存当前清单。后续自动检查或手动同步时，服务按正文、标题和摘要等变化计算差异，验证线上状态，向 IndexNow 通知新增、修改和移除的主地址。移动文章时新旧地址均进入差异。200 表示已接收，202 表示等待密钥验证，均不保证收录。失败时检查服务日志并重新运行，已接收的批次会保留。遇到目录大幅缩减会暂停同步，请先排查挂载和发布清单。协议见 [IndexNow 官方文档](https://www.indexnow.org/documentation)。
 
 ### 插入统计代码和验证标签
 

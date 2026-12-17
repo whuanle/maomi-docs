@@ -20,6 +20,7 @@
 .playwright-daemon/*
 demo_runtime/8
 output/
+/data/indexnow-*.json*
 .playwright-cli/
 
 # production
