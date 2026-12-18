@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { unstable_noStore } from "next/cache";
 import type { HeaderGroup } from "./header-navigation";
+import { LOCALES, type Locale, isLocale } from "./i18n";
 
 export interface SiteLink {
   label: string;
@@ -33,6 +34,10 @@ export interface SiteConfig {
   footerLinks: SiteLink[];
   beian: SiteBeian;
   customHeadHtml?: string;
+  /** 已开放的站点语言，zh 恒在首位。 */
+  locales: Locale[];
+  /** 各语言专属的站名与描述；zh 直接沿用顶层 title/description。 */
+  localeSites: Partial<Record<Locale, { title?: string; description?: string }>>;
 }
 
 const DEFAULT_SITE_CONFIG: SiteConfig = {
@@ -55,6 +60,8 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
     },
   },
   customHeadHtml: undefined,
+  locales: ["zh"],
+  localeSites: {},
 };
 
 const SITE_CONFIG_PATH = path.join(process.cwd(), "config", "site.json");
@@ -198,6 +205,7 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
     const parsed = JSON.parse(raw) as Partial<SiteConfig> & {
       beian?: Partial<SiteBeian>;
       customHeadHtmlFile?: string;
+      localeSites?: Partial<Record<Locale, { title?: string; description?: string }>>;
     };
 
     const title = normalizeText(parsed.title) || DEFAULT_SITE_CONFIG.title;
@@ -210,6 +218,21 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
       parsed.customHeadHtml,
       parsed.customHeadHtmlFile,
     );
+    // 语言白名单内且配置了对应的挂载目录才有意义；zh 恒可用并排首位。
+    const extraLocales = Array.isArray(parsed.locales)
+      ? parsed.locales.map(normalizeText).filter((v): v is Locale => isLocale(v) && v !== "zh")
+      : [];
+    const locales: Locale[] = ["zh", ...LOCALES.filter((l) => l !== "zh" && extraLocales.includes(l))];
+    const localeSites: SiteConfig["localeSites"] = {};
+    for (const locale of locales) {
+      const site = parsed.localeSites?.[locale];
+      if (site && (normalizeText(site.title) || normalizeText(site.description))) {
+        localeSites[locale] = {
+          title: normalizeText(site.title) || undefined,
+          description: normalizeText(site.description) || undefined,
+        };
+      }
+    }
 
     return {
       title,
@@ -217,8 +240,10 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
       url,
       author,
       keywords,
+      // 别名校验按已开放语言放行前缀，避免旧地址表混入未开放语言。
       docAliases: Object.fromEntries(Object.entries(parsed.docAliases ?? {}).filter(([from, to]) =>
-        [from, to].every((v) => typeof v === "string" && /^\/zh\/[a-z0-9_-]+(?:\/[\w.-]+)*$/i.test(v)
+        [from, to].every((v) => typeof v === "string"
+          && new RegExp(`^\\/(?:${locales.join("|")})\\/[a-z0-9_-]+(?:\\/[\\w.-]+)*$`, "i").test(v)
           && !v.split("/").some((part) => part === "." || part === "..")))),
       headerGroups: normalizeHeaderGroups(parsed.headerGroups),
       headerLinks: normalizeLinks(parsed.headerLinks),
@@ -228,6 +253,8 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
         police: normalizeRecord(parsed.beian?.police),
       },
       customHeadHtml,
+      locales,
+      localeSites,
     };
   } catch {
     return DEFAULT_SITE_CONFIG;
@@ -235,7 +262,31 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
 });
 
 export async function isSupportedLocale(locale: string) {
-  return locale === "zh";
+  const siteConfig = await getSiteConfig();
+  return isLocale(locale) && siteConfig.locales.includes(locale);
+}
+
+export function normalizeLocales(locales: readonly string[]): Locale[] {
+  const seen = new Set<Locale>();
+  for (const value of locales) {
+    if (isLocale(value)) seen.add(value);
+  }
+  return LOCALES.filter((locale) => seen.has(locale));
+}
+
+/** 各语言下的站名与描述：优先语言专属配置，回退中文站点配置。 */
+export async function getSiteInfo(locale: string) {
+  const siteConfig = await getSiteConfig();
+  const override = localeSitesOverride(siteConfig, locale);
+  return {
+    title: override?.title || siteConfig.title,
+    description: override?.description || siteConfig.description,
+    siteConfig,
+  };
+}
+
+function localeSitesOverride(siteConfig: SiteConfig, locale: string) {
+  return isLocale(locale) ? siteConfig.localeSites[locale] : undefined;
 }
 
 export async function getLocaleTitle(locale: string) {
@@ -243,6 +294,6 @@ export async function getLocaleTitle(locale: string) {
     return DEFAULT_SITE_CONFIG.title;
   }
 
-  const siteConfig = await getSiteConfig();
-  return siteConfig.title;
+  const { title } = await getSiteInfo(locale);
+  return title;
 }

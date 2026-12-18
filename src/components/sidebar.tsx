@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SidebarNode } from "@/lib/docs";
 import { ChevronRight, Search } from "lucide-react";
+import { useUi } from "@/lib/i18n-context";
 
 interface SidebarProps {
   items: SidebarNode[];
@@ -162,6 +163,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
   const [expandedState, setExpandedState] = useState<ExpandedState>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const filteredItems = useMemo(() => filterNodes(items, query), [items, query]);
+  const ui = useUi();
 
   const pathSegments = currentPath.split("/").filter(Boolean);
   const moduleRootPath = pathSegments.length >= 2 ? `/${pathSegments[0]}/${pathSegments[1]}` : undefined;
@@ -265,7 +267,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
               </svg>
-              返回模块首页
+              {ui.backToModuleHome}
             </Link>
           )}
 
@@ -275,7 +277,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索文档..."
+              placeholder={ui.searchPlaceholder}
               className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-600)] focus:ring-1 focus:ring-[var(--accent-600)] transition-all"
             />
           </div>

@@ -7,6 +7,7 @@ import { Sidebar } from "./sidebar";
 import type { ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
 import type { DocLinks } from "@/lib/doc-links";
+import { useUi } from "@/lib/i18n-context";
 
 interface DocItem {
   moduleId: string;
@@ -42,6 +43,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
   const moduleTitle = doc.moduleTitle;
   const updatedAt = doc.frontmatter.updatedAt;
   const articleContainerId = "doc-article-content";
+  const ui = useUi();
   return (
     <div className="flex w-full">
       <Sidebar items={sidebarItems} currentPath={currentPath} />
@@ -59,7 +61,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
             <span className="text-[var(--text-primary)]">{title}</span>
           </nav>
 
-          {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">更新于 {updatedAt}</div>}
+          {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">{ui.updatedOn} {updatedAt}</div>}
           <article id={articleContainerId}>
             <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
               links={doc.links} title={title} />
@@ -77,7 +79,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 19l-7-7 7-7" />
                     </svg>
-                    上一篇
+                    {ui.prevDoc}
                   </span>
                   <span className="text-sm font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-600)]">
                     {prev.title}
@@ -93,7 +95,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
                   className="group flex flex-col items-end text-right p-4 rounded-lg border border-[var(--border-default)] hover:border-[var(--accent-600)]"
                 >
                   <span className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1">
-                    下一篇
+                    {ui.nextDoc}
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
                     </svg>

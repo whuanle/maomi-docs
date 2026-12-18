@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useUi } from "@/lib/i18n-context";
 
 interface MermaidDiagramProps {
   chart: string;
@@ -15,6 +16,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
   const [error, setError] = useState<string>("");
   const [isZoomed, setIsZoomed] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "error">("idle");
+  const ui = useUi();
 
   const mermaidTheme = resolvedTheme === "dark" ? "dark" : "neutral";
   const isDark = resolvedTheme === "dark";
@@ -112,7 +114,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
   if (error) {
     return (
       <div className="mermaid-diagram my-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        <div className="font-medium">Mermaid 渲染失败</div>
+        <div className="font-medium">{ui.mermaidFailed}</div>
         <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded border border-red-200 bg-white/80 p-3 text-xs text-red-700">
           {error}
         </pre>
@@ -123,7 +125,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
   if (!svg) {
     return (
       <div className="mermaid-diagram my-6 rounded-md border border-[var(--border-default)] bg-[var(--bg-secondary)] p-4 text-sm text-[var(--text-secondary)]">
-        正在渲染 Mermaid 图表...
+        {ui.mermaidRendering}
       </div>
     );
   }
@@ -140,7 +142,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
         type="button"
         className={`${diagramClassName} my-6 block w-full overflow-x-auto cursor-zoom-in text-left transition-colors hover:border-[var(--accent-600)]`}
         onClick={() => setIsZoomed(true)}
-        aria-label="放大查看 Mermaid 图表"
+        aria-label={ui.mermaidZoom}
       >
         <div dangerouslySetInnerHTML={{ __html: svg }} />
       </button>
@@ -159,7 +161,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
               }}
               className="rounded-full bg-white/10 px-3 py-2 text-sm text-white transition-colors hover:bg-white/20"
             >
-              导出 SVG
+              {ui.exportSvg}
             </button>
             <button
               type="button"
@@ -169,11 +171,11 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
               }}
               className="rounded-full bg-white/10 px-3 py-2 text-sm text-white transition-colors hover:bg-white/20"
             >
-              复制源码
+              {ui.copySource}
             </button>
             {copyStatus !== "idle" && (
               <span className="rounded-full bg-white/10 px-3 py-2 text-sm text-white">
-                {copyStatus === "success" ? "源码已复制" : "复制失败"}
+                {copyStatus === "success" ? ui.sourceCopied : ui.copyFailed}
               </span>
             )}
           </div>
@@ -185,7 +187,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
               setIsZoomed(false);
             }}
             className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-            aria-label="关闭 Mermaid 放大预览"
+            aria-label={ui.closeMermaid}
           >
             <X className="h-6 w-6" />
           </button>

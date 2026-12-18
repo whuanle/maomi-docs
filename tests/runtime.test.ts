@@ -18,9 +18,9 @@ const tool = (name: string, args: Record<string, unknown>) => new NextRequest("h
 
 before(async () => {
   root = await fs.mkdtemp(join(tmpdir(), "maomi-runtime-"));
-  dir = join(root, "docs", "book");
+  dir = join(root, "docs", "zh", "book");
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(join(root, "docs/map.json"), '[{"directory":"book","title":"Guide"}]');
+  await fs.writeFile(join(root, "docs/zh/map.json"), '[{"directory":"book","title":"Guide"}]');
   await fs.writeFile(join(dir, "map.json"), JSON.stringify([
     { file: "first.md", title: "一" }, { file: "second.md", title: "二" },
   ]));
@@ -150,7 +150,7 @@ test("中途取消搜索不影响并发等待同一刷新的请求", async () =>
   // 在刷新读取根目录表时取消第一个调用，避免靠机器速度猜测取消时机。
   const original = fs.readFile;
   const intercept = mock.method(fs, "readFile", async (...args: Parameters<typeof fs.readFile>) => {
-    if (String(args[0]) === join(root, "docs/map.json")) controller.abort();
+    if (String(args[0]) === join(root, "docs/zh/map.json")) controller.abort();
     return original(...args);
   });
   try {
@@ -218,7 +218,7 @@ test("模块根与章节 README 分离，AI 目录、原文、缓存随发布内
     const home = await loadDocPage("zh", "book");
     assert.equal(home?.doc?.sourcePath, "/zh/book/README");
     assert.equal(home?.doc?.urlPath, "/zh/book");
-    assert.equal((await readDoc({ path: "/zh/book" }))?.markdownUrl.endsWith("/docs/book/README.md"), true);
+    assert.equal((await readDoc({ path: "/zh/book" }))?.markdownUrl.endsWith("/docs/zh/book/README.md"), true);
     const listing = await listCatalog("zh");
     assert.deepEqual(listing.modules[0].docs.map((d) => d.path), ["/zh/book/part/README", "/zh/book"]);
     const request = (etag = "") => new NextRequest("http://localhost/llms.txt", { headers: { "If-None-Match": etag } });

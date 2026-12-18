@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { CustomHeadElements } from "@/components/custom-head-elements";
 import { StructuredData, buildWebSiteSchema } from "@/components/structured-data";
 import { ThemeProvider } from "@/components/theme-provider";
-import { getSiteConfig } from "@/lib/site-config";
+import { getSiteInfo } from "@/lib/site-config";
 import { getSiteUrl, isSiteUrlConfigured } from "@/lib/site-url";
+import { htmlLang, normalizeLocale, ogLocale } from "@/lib/i18n";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
+// proxy.ts 把 URL 首段语言放进请求头；根布局据此输出 <html lang> 与站点级 schema。
+async function requestLocale() {
+  return normalizeLocale((await headers()).get("x-doc-locale"));
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const [siteConfig, siteUrl, configured] = await Promise.all([
-    getSiteConfig(),
+  const locale = await requestLocale();
+  const [site, siteUrl, configured] = await Promise.all([
+    getSiteInfo(locale),
     getSiteUrl(),
     isSiteUrlConfigured(),
   ]);
@@ -17,24 +25,24 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: configured ? new URL(siteUrl) : undefined,
     title: {
-      default: siteConfig.title,
-      template: `%s | ${siteConfig.title}`,
+      default: site.title,
+      template: `%s | ${site.title}`,
     },
-    description: siteConfig.description,
-    keywords: siteConfig.keywords,
-    authors: siteConfig.author ? [{ name: siteConfig.author }] : undefined,
-    applicationName: siteConfig.title,
+    description: site.description,
+    keywords: site.siteConfig.keywords,
+    authors: site.siteConfig.author ? [{ name: site.siteConfig.author }] : undefined,
+    applicationName: site.title,
     openGraph: {
       type: "website",
-      locale: "zh_CN",
-      siteName: siteConfig.title,
-      title: siteConfig.title,
-      description: siteConfig.description,
+      locale: ogLocale(locale),
+      siteName: site.title,
+      title: site.title,
+      description: site.description,
     },
     twitter: {
       card: "summary_large_image",
-      title: siteConfig.title,
-      description: siteConfig.description,
+      title: site.title,
+      description: site.description,
     },
     robots: {
       "max-image-preview": "large",
@@ -49,8 +57,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [siteConfig, siteUrl, configured] = await Promise.all([
-    getSiteConfig(),
+  const locale = await requestLocale();
+  const [site, siteUrl, configured] = await Promise.all([
+    getSiteInfo(locale),
     getSiteUrl(),
     isSiteUrlConfigured(),
   ]);
@@ -58,16 +67,17 @@ export default async function RootLayout({
   const websiteSchema = configured
     ? buildWebSiteSchema({
         siteUrl,
-        title: siteConfig.title,
-        description: siteConfig.description,
-        author: siteConfig.author,
+        title: site.title,
+        description: site.description,
+        author: site.siteConfig.author,
+        locale,
       })
     : null;
 
   return (
-    <html lang="zh" suppressHydrationWarning>
+    <html lang={htmlLang(locale)} suppressHydrationWarning>
       <head>
-        <CustomHeadElements html={siteConfig.customHeadHtml} />
+        <CustomHeadElements html={site.siteConfig.customHeadHtml} />
         {websiteSchema && <StructuredData data={websiteSchema} />}
       </head>
       <body className="antialiased">

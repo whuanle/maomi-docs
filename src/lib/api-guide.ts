@@ -31,17 +31,17 @@ export function mcpConfig(origin: string, mode: ClientMode, needsToken: boolean)
 
 export const rpcExamples = [
   {
-    label: "初始化",
+    label: "初始化", labelEn: "Initialize",
     method: "initialize",
     params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "demo", version: "1.0.0" } },
   },
-  { label: "列出工具", method: "tools/list", params: {} },
+  { label: "列出工具", labelEn: "List tools", method: "tools/list", params: {} },
   ...[
-    { label: "搜索文档", name: "search_docs", args: { query: "kafka consumer", locale: "zh", limit: 5 } },
-    { label: "列出模块", name: "list_modules", args: { locale: "zh" } },
-    { label: "按路径读取", name: "get_doc", args: { path: "/zh/istio/1.start" } },
-    { label: "按模块读取", name: "get_doc", args: { moduleId: "istio", slug: "1.start", locale: "zh" } },
-  ].map(({ label, name, args }) => ({ label, method: "tools/call", params: { name, arguments: args } })),
+    { label: "搜索文档", labelEn: "Search docs", name: "search_docs", args: { query: "kafka consumer", locale: "zh", limit: 5 } },
+    { label: "列出模块", labelEn: "List modules", name: "list_modules", args: { locale: "zh" } },
+    { label: "按路径读取", labelEn: "Read by path", name: "get_doc", args: { path: "/zh/istio/1.start" } },
+    { label: "按模块读取", labelEn: "Read by module", name: "get_doc", args: { moduleId: "istio", slug: "1.start", locale: "zh" } },
+  ].map(({ label, labelEn, name, args }) => ({ label, labelEn, method: "tools/call", params: { name, arguments: args } })),
 ];
 
 export function rpcCommand(origin: string, index: number, needsToken: boolean) {

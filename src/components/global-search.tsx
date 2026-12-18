@@ -4,10 +4,12 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { MAX_QUERY_LENGTH, type SearchPage, type SearchResultItem } from "@/contracts/docs";
 import { searchTerms } from "@/lib/search-terms";
+import { useUi } from "@/lib/i18n-context";
 
 export function GlobalSearch({ locale }: { locale: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const ui = useUi();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -29,14 +31,14 @@ export function GlobalSearch({ locale }: { locale: string }) {
         type="button"
         onClick={() => setIsOpen(true)}
         className="flex h-9 min-w-[112px] items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]"
-        aria-label="打开搜索"
-        title="打开搜索"
+        aria-label={ui.openSearch}
+        title={ui.openSearch}
       >
         <span className="inline-flex items-center gap-2">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <span className="hidden sm:inline">搜索</span>
+          <span className="hidden sm:inline">{ui.search}</span>
         </span>
         <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded text-[var(--text-muted)]">
           ⌘K
@@ -55,7 +57,7 @@ export function GlobalSearch({ locale }: { locale: string }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索文档..."
+                placeholder={ui.searchPlaceholder}
                 maxLength={MAX_QUERY_LENGTH}
                 className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
                 autoFocus
@@ -73,6 +75,7 @@ export function GlobalSearch({ locale }: { locale: string }) {
                 key={locale + "/" + query.trim()}
                 query={query.trim()}
                 locale={locale}
+                ui={ui}
                 onSelect={() => setIsOpen(false)}
               />
             )}
@@ -83,9 +86,10 @@ export function GlobalSearch({ locale }: { locale: string }) {
   );
 }
 
-function SearchResults({ query, locale, onSelect }: {
+function SearchResults({ query, locale, ui, onSelect }: {
   query: string;
   locale: string;
+  ui: ReturnType<typeof useUi>;
   onSelect: () => void;
 }) {
   const [results, setResults] = useState<SearchResultItem[]>([]);
@@ -104,7 +108,7 @@ function SearchResults({ query, locale, onSelect }: {
         const response = await fetch(`/api/search?${params}`, { signal });
         if (!response.ok) {
           if (!signal.aborted) {
-            setError(response.status === 429 ? "搜索过于频繁，请稍后再试" : "搜索服务暂时不可用，请稍后再试");
+            setError(response.status === 429 ? ui.searchRateLimited : ui.searchUnavailable);
           }
           return;
         }
@@ -113,7 +117,7 @@ function SearchResults({ query, locale, onSelect }: {
         setResults((previous) => [...previous, ...data.results]);
         setTotal(data.total);
       } catch {
-        if (!signal.aborted) setError("搜索失败，请检查网络后重试");
+        if (!signal.aborted) setError(ui.searchFailed);
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -134,7 +138,7 @@ function SearchResults({ query, locale, onSelect }: {
     <div className="max-h-[60vh] overflow-y-auto" aria-live="polite">
       {results.length > 0 && (
         <>
-          <p className="px-4 pt-3 text-xs text-[var(--text-muted)]">共 {total} 篇文档</p>
+          <p className="px-4 pt-3 text-xs text-[var(--text-muted)]">{ui.resultCount(total)}</p>
           <ul className="py-2">
             {results.map((result) => (
               <li key={result.path}>
@@ -161,7 +165,7 @@ function SearchResults({ query, locale, onSelect }: {
       )}
       {loading || error || !results.length ? (
         <div className="p-6 text-center text-sm text-[var(--text-muted)]">
-          {loading ? "搜索中..." : error || "未找到相关文档"}
+          {loading ? ui.searching : error || ui.noResults}
           {error && (
             <button
               type="button"
@@ -172,7 +176,7 @@ function SearchResults({ query, locale, onSelect }: {
                 setAttempt((n) => n + 1);
               }}
             >
-              重试
+              {ui.retry}
             </button>
           )}
         </div>
@@ -185,7 +189,7 @@ function SearchResults({ query, locale, onSelect }: {
             setOffset(results.length);
           }}
         >
-          加载更多（{results.length} / {total}）
+          {ui.loadMore(results.length, total)}
         </button>
       )}
     </div>

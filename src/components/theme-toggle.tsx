@@ -2,6 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
+import { useUi } from "@/lib/i18n-context";
 
 function subscribe() {
   return () => {};
@@ -10,13 +11,14 @@ function subscribe() {
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const ui = useUi();
 
   if (!mounted) {
     return (
       <button
         data-header-tool="theme"
         className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)]"
-        title="主题切换"
+        title={ui.themeToggle}
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="5" strokeWidth={1.5} />
@@ -32,8 +34,8 @@ export function ThemeToggle() {
       data-header-tool="theme"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-      aria-label={isDark ? "切换到亮色主题" : "切换到暗色主题"}
-      title={isDark ? "切换到亮色主题" : "切换到暗色主题"}
+      aria-label={isDark ? ui.toLight : ui.toDark}
+      title={isDark ? ui.toLight : ui.toDark}
     >
       {isDark ? (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

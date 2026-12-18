@@ -7,6 +7,7 @@ import {
   MEDIA_EXTENSIONS,
   isCrossOriginReadableAsset,
   resolveDocAsset,
+  resolveLegacyDocsRedirect,
 } from "@/lib/docs-asset";
 import { getSiteUrl } from "@/lib/site-url";
 import { canonicalPath } from "@/lib/doc-links";
@@ -20,6 +21,13 @@ export async function GET(
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   const { path: pathSegments } = await params;
+
+  // zh 内容已迁入 docs/zh；旧布局的已知地址单跳到新地址，保持历史链接可用。
+  const legacyTarget = await resolveLegacyDocsRedirect(pathSegments);
+  if (legacyTarget) {
+    return NextResponse.redirect(new URL(legacyTarget, request.url), 308);
+  }
+
   const asset = await resolveDocAsset(pathSegments);
 
   if (asset.status === "forbidden") {
@@ -47,7 +55,10 @@ export async function GET(
 
   if (ext === ".md") {
     const base = await getSiteUrl();
-    const page = canonicalPath("/zh/" + pathSegments.map(encodeURIComponent).join("/"));
+    // 语言树地址（/docs/<locale>/...）对应 /<locale>/... 页面；旧布局残余地址按 zh 处理。
+    const locale = pathSegments[0] === "en" || pathSegments[0] === "zh" ? pathSegments[0] : "zh";
+    const rest = locale === "zh" && pathSegments[0] !== "zh" ? pathSegments : pathSegments.slice(1);
+    const page = canonicalPath(`/${locale}/` + rest.map(encodeURIComponent).join("/"));
     if (base) headers.set("Link", `<${base}${page}>; rel="canonical"`);
   }
   headers.set("Content-Type", contentType);

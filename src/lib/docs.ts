@@ -6,9 +6,17 @@ import { canonicalPath } from "./doc-links";
 import { cache } from "react";
 import { MODULE_ID_PATTERN } from "@/contracts/docs";
 import { summarize, truncateSummary } from "./doc-summary";
+import { GENERIC_TITLE_PATTERN, ROOT_DOC_TAGLINE, normalizeLocale, type Locale } from "./i18n";
 
 const docsRoot = path.join(process.cwd(), "docs");
-const rootMapJsonPath = path.join(docsRoot, "map.json");
+
+/**
+ * 对称布局：每种语言一个目录 docs/<locale>/，模块 map.json 在各自语言树下。
+ * 旧版 zh 内容在 docs 根的原文地址由原文路由单跳 308 到 docs/zh。
+ */
+function docsRootFor(locale: string) {
+  return path.join(docsRoot, locale);
+}
 
 export interface DocRef {
   moduleId: string;
@@ -83,9 +91,9 @@ export function normalizeSlugForLookup(slug: string[]) {
   return normalized.join("/");
 }
 
-export const listModules = cache(async function listModules(): Promise<ModuleMeta[]> {
+export const listModules = cache(async function listModules(locale: Locale | string): Promise<ModuleMeta[]> {
   try {
-    const raw = await readMapFile(rootMapJsonPath);
+    const raw = await readMapFile(path.join(docsRootFor(locale), "map.json"));
     const items = JSON.parse(raw);
     // /[locale]/api 已是系统页面，兼容仍含旧 api 条目的挂载目录。
     return items.filter((item: { directory: string }) => item.directory !== "api").map(
@@ -243,7 +251,7 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
         const urlPath = canonicalPath(`/${ctx.locale}/${ctx.moduleId}/${source}`);
         ctx.docs.push({
           moduleId: ctx.moduleId, locale: ctx.locale, displayName: item.title, urlPath, sourcePath,
-          markdownPath: `/docs/${ctx.moduleId}/${source.split("/").map(encodeURIComponent).join("/")}`,
+          markdownPath: `/docs/${ctx.locale}/${ctx.moduleId}/${source.split("/").map(encodeURIComponent).join("/")}`,
           moduleTitle: ctx.moduleTitle, sections: ctx.sections,
           fileName: item.file, filePath, order: ctx.docs.length + 1, mtime: stat.mtime,
           version: [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":"),
@@ -257,14 +265,14 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
 
 // 不跨请求缓存发布状态和目录树。只接受本次根目录表中的模块。
 export const getModuleContent = cache(async (moduleId: string, locale: string) => {
-  const meta = (await listModules()).find((item) => item.id === moduleId);
+  const meta = (await listModules(locale)).find((item) => item.id === moduleId);
   return meta ? loadDirectory(meta, locale) : null;
 });
 
 async function loadDirectory(moduleMeta: ModuleMeta, locale: string) {
   const moduleId = moduleMeta.id;
   if (!MODULE_ID_PATTERN.test(moduleId)) return null;
-  const dir = path.join(docsRoot, moduleId);
+  const dir = path.join(docsRootFor(locale), moduleId);
   const items = await readMapJson(path.join(dir, "map.json"));
   if (!items) return null;
   const docs: DocRef[] = [];
@@ -276,7 +284,7 @@ async function loadDirectory(moduleMeta: ModuleMeta, locale: string) {
 }
 
 export async function* publishedDirectories(locale: string, sorted = false) {
-  const modules = await listModules();
+  const modules = await listModules(locale);
   for (const meta of sorted ? [...modules].sort((a, b) => a.order - b.order) : modules) {
     const directory = await loadDirectory(meta, locale);
     if (directory) yield directory;
@@ -302,14 +310,14 @@ function describe(doc: DocRef, raw: string): DocMetadata {
   const result = summarize(raw, field("description"));
   const root = doc.urlPath !== doc.sourcePath;
   const section = doc.sections.at(-1)?.replace(/^第[一二三四五六七八九十\d]+章[：:\s]*/, "");
-  const generic = /^(导读|文档说明|README|简介|目录)$/i;
+  const generic = GENERIC_TITLE_PATTERN;
   const name = field("title") || doc.displayName;
   const title = root ? doc.moduleTitle : generic.test(name)
     ? section || (result.heading && !generic.test(result.heading) ? result.heading : doc.moduleTitle)
     : name;
   const context = section && !generic.test(name) && !title.includes(section) && !section.includes(title)
     ? section : "";
-  const parts = root ? [doc.moduleTitle + " 技术文档与使用指南"]
+  const parts = root ? [doc.moduleTitle + " " + ROOT_DOC_TAGLINE[normalizeLocale(doc.locale)]]
     : [title, title.length < 22 ? context : "", doc.moduleTitle].filter(Boolean);
   const label = parts.filter((part, i) =>
     !parts.slice(0, i).some((prior) => prior.toLowerCase().includes(part.toLowerCase()))).join(" - ");

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, FileText } from "lucide-react";
+import { useUi } from "@/lib/i18n-context";
 
 interface CopyMarkdownUrlButtonProps {
   markdownContent: string;
@@ -9,6 +10,7 @@ interface CopyMarkdownUrlButtonProps {
 
 export function CopyMarkdownUrlButton({ markdownContent }: CopyMarkdownUrlButtonProps) {
   const [copied, setCopied] = useState(false);
+  const ui = useUi();
 
   async function handleCopy() {
     try {
@@ -31,17 +33,17 @@ export function CopyMarkdownUrlButton({ markdownContent }: CopyMarkdownUrlButton
           ? "text-green-600 bg-green-50 border-green-200" 
           : "text-[var(--text-muted)] bg-[var(--bg-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)] hover:border-[var(--accent-400)]"
       }`}
-      title="复制 Markdown 源码"
+      title={ui.copyMarkdownSource}
     >
       {copied ? (
         <>
           <Check className="w-3.5 h-3.5" />
-          <span>已复制</span>
+          <span>{ui.copied}</span>
         </>
       ) : (
         <>
           <FileText className="w-3.5 h-3.5" />
-          <span>复制 Markdown</span>
+          <span>{ui.copyMarkdown}</span>
         </>
       )}
     </button>

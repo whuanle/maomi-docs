@@ -33,7 +33,9 @@ async function searchPage({
   const safeLimit = searchLimit(limit, 10);
   const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
   const terms = searchTerms(normalizedQuery);
-  const entries = await findCandidates(terms, signal);
+  // 索引按完整路径（含语言前缀）收录，查询只匹配当前语言。
+  const prefix = `/${locale}/`;
+  const entries = (await findCandidates(terms, signal)).filter((entry) => entry.path.startsWith(prefix));
   const matches: Array<{ entry: SearchIndexEntry; score: number }> = [];
 
   for (const entry of entries) {
@@ -45,7 +47,7 @@ async function searchPage({
   matches.sort((a, b) => b.score - a.score);
   const results = matches.slice(start, start + safeLimit).map(({ entry }) => ({
     title: entry.title,
-    path: `/${locale}${entry.path}`,
+    path: entry.path,
     module: entry.module,
     snippet: buildSnippet(entry, normalizedQuery, terms),
   }));

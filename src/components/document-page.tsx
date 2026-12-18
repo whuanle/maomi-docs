@@ -6,8 +6,9 @@ import { DocContent } from "./doc-content";
 import { ServerArticleStats } from "./server-article-stats";
 import { StructuredData, buildArticleSchema } from "./structured-data";
 import { documentDirectory, getNeighbors, loadDocPage, normalizeSlugForLookup } from "@/lib/docs";
-import { getSiteConfig, isSupportedLocale } from "@/lib/site-config";
+import { getSiteInfo, isSupportedLocale } from "@/lib/site-config";
 import { getSiteUrl } from "@/lib/site-url";
+import { ogLocale, type Locale } from "@/lib/i18n";
 
 interface Props {
   params: Promise<{ locale: string; moduleId: string; slug?: string[] }>;
@@ -19,19 +20,38 @@ async function lookup({ locale, moduleId, slug }: Awaited<Props["params"]>) {
   return loadDocPage(locale, moduleId, slug ? normalizeSlugForLookup(slug) : undefined);
 }
 
+/** 另一语言下同 slug 的已发布页面地址；没有翻译时返回 null，不参与 hreflang。 */
+async function counterpartUrl(doc: { moduleId: string; locale: string; sourcePath: string }, base: string) {
+  const other: Locale = doc.locale === "zh" ? "en" : "zh";
+  const slug = doc.sourcePath.split("/").slice(3).join("/");
+  const page = await loadDocPage(other, doc.moduleId, slug);
+  return page?.doc?.indexable ? base + page.doc.urlPath : null;
+}
+
 export async function documentMetadata({ params }: Props): Promise<Metadata> {
   const page = await lookup(await params);
   if (!page?.doc) return { robots: { index: false } };
   const { doc } = page;
-  const [site, base] = await Promise.all([getSiteConfig(), getSiteUrl()]);
+  const [site, base] = await Promise.all([getSiteInfo(doc.locale), getSiteUrl()]);
   const url = base ? base + doc.urlPath : undefined;
   const title = doc.searchTitle;
   const description = doc.summary || page.moduleMeta.description;
+
+  // hreflang：两语言互指 + x-default 指站点主语言 zh；未翻译的一侧不输出。
+  const languages: Record<string, string> = {};
+  if (base && doc.indexable) {
+    const zhUrl = doc.locale === "zh" ? url : await counterpartUrl(doc, base);
+    const enUrl = doc.locale === "en" ? url : await counterpartUrl(doc, base);
+    if (zhUrl) languages["zh-CN"] = zhUrl;
+    if (enUrl) languages["en"] = enUrl;
+    if (zhUrl) languages["x-default"] = zhUrl;
+  }
+
   return {
     title, description,
     ...(doc.indexable ? {} : { robots: { index: false, follow: true } }),
-    alternates: url ? { canonical: url, types: { "text/markdown": base + doc.markdownPath } } : undefined,
-    openGraph: { type: "article", locale: "zh_CN", siteName: site.title, title, description, url },
+    alternates: url ? { canonical: url, languages, types: { "text/markdown": base + doc.markdownPath } } : undefined,
+    openGraph: { type: "article", locale: ogLocale(doc.locale), siteName: site.title, title, description, url },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -49,23 +69,23 @@ export default async function DocumentPage({ params, searchParams }: Props) {
   const { locale, moduleId, slug } = route;
   const moduleRoot = `/${locale}/${moduleId}`;
   const requestPath = slug ? moduleRoot + "/" + slug.join("/") : moduleRoot;
-  const [page, site, base] = await Promise.all([lookup(route), getSiteConfig(), getSiteUrl()]);
+  const [page, site, base] = await Promise.all([lookup(route), getSiteInfo(locale), getSiteUrl()]);
   if (!page) notFound();
   const { doc, sidebarTree, published } = page;
   if (!doc) {
-    const alias = site.docAliases?.[requestPath.replace(/\.md$/i, "")];
+    const alias = site.siteConfig.docAliases?.[requestPath.replace(/\.md$/i, "")];
     if (alias && published.includes(alias)) return redirectTo(alias, searchParams);
     notFound();
   }
   if (doc.urlPath !== requestPath) return redirectTo(doc.urlPath, searchParams);
 
   const url = base + doc.urlPath;
-  const links = { siteUrl: base, moduleRoot, published, aliases: site.docAliases ?? {} };
+  const links = { siteUrl: base, moduleRoot, published, aliases: site.siteConfig.docAliases ?? {} };
   const directory = documentDirectory(doc.filePath);
   const schema = base && doc.indexable && <StructuredData data={[
     buildArticleSchema({
       title: doc.searchTitle, description: doc.summary, url, siteUrl: base,
-      siteName: site.title, author: site.author, dateModified: doc.frontmatter.updatedAt,
+      siteName: site.title, author: site.siteConfig.author, dateModified: doc.frontmatter.updatedAt,
     }),
     { "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [

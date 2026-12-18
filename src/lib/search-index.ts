@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { runWithReader, runWithWriter } from "./analytics/duckdb";
 import { LIST, VARCHAR, type DuckDBConnection } from "@duckdb/node-api";
 import { listModules, publishedDirectories, readDocument, type DocRef, type SidebarNode } from "@/lib/docs";
+import { getSiteConfig } from "@/lib/site-config";
 import { stripFrontmatter } from "@/lib/markdown";
 
 export interface SearchIndexEntry {
@@ -26,7 +27,7 @@ interface SearchRuntime {
 }
 const store = globalThis as typeof globalThis & { __maomiSearch?: SearchRuntime };
 const runtime: SearchRuntime = (store.__maomiSearch ??= { expiresAt: 0, active: 0 });
-const INDEX_VERSION = "3";
+const INDEX_VERSION = "4";
 const VERIFY_MS = 24 * 60 * 60 * 1000;
 
 export function closeSearchIndex(): Promise<void> {
@@ -91,7 +92,11 @@ async function queryIndex(terms: string[], signal?: AbortSignal) {
     await waitForRefresh(runtime.refresh, signal);
   }
   signal?.throwIfAborted();
-  const published = new Set((await listModules()).map((item) => item.id));
+  // 各语言的模块表分开核对；路径完整保留语言前缀（/zh/...、/en/...）。
+  const published = new Set<string>();
+  for (const locale of (await getSiteConfig()).locales) {
+    for (const item of await listModules(locale)) published.add(`${locale}:${item.id}`);
+  }
   return runWithReader(async (conn) => {
     signal?.throwIfAborted();
     // 二元组只用于筛选候选，后续仍做原词校验。单字符查询没有二元组，直接查全表。
@@ -111,7 +116,10 @@ async function queryIndex(terms: string[], signal?: AbortSignal) {
     signal?.throwIfAborted();
     // 目录下架立即生效，不等待正文缓存的下次刷新。
     return reader.getRowsJson()
-      .filter(([path]) => published.has(String(path).split("/")[1]))
+      .filter(([path]) => {
+        const segments = String(path).split("/");
+        return published.has(`${segments[1]}:${segments[2]}`);
+      })
       .map(([path, title, module, titles, categories, headings, body]) => ({
         path: String(path),
         title: String(title),
@@ -135,16 +143,19 @@ interface Source {
 
 async function readSources() {
   const sources = new Map<string, Source>();
-  for await (const { moduleMeta, sidebarTree, docs } of publishedDirectories("zh")) {
-    const groups = new Map<string, string[]>();
-    collectGroups(sidebarTree, [], groups);
-    for (const ref of docs) {
-      const path = ref.urlPath.slice("/zh".length);
-      const categories = [moduleMeta.title, moduleMeta.id, ...(groups.get(ref.urlPath) ?? [])];
-      const stamp = createHash("sha256").update(JSON.stringify([
-        ref.filePath, ref.version, ref.displayName, categories,
-      ])).digest("hex");
-      if (!sources.has(path)) sources.set(path, { ref, path, module: moduleMeta.title, categories, stamp });
+  // 语言树的文档按完整路径入索引；查询时按 locale 前缀过滤。
+  for (const locale of (await getSiteConfig()).locales) {
+    for await (const { moduleMeta, sidebarTree, docs } of publishedDirectories(locale)) {
+      const groups = new Map<string, string[]>();
+      collectGroups(sidebarTree, [], groups);
+      for (const ref of docs) {
+        const path = ref.urlPath;
+        const categories = [moduleMeta.title, moduleMeta.id, ...(groups.get(ref.urlPath) ?? [])];
+        const stamp = createHash("sha256").update(JSON.stringify([
+          ref.filePath, ref.version, ref.displayName, categories,
+        ])).digest("hex");
+        if (!sources.has(path)) sources.set(path, { ref, path, module: moduleMeta.title, categories, stamp });
+      }
     }
   }
   return sources;

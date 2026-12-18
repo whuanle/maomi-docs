@@ -13,9 +13,9 @@ let root: string;
 
 before(async () => {
   root = await mkdtemp(join(tmpdir(), "maomi-search-"));
-  const dir = join(root, "docs", "mq");
+  const dir = join(root, "docs", "zh", "mq");
   await mkdir(dir, { recursive: true });
-  await writeFile(join(root, "docs/map.json"), JSON.stringify([{ directory: "mq", title: "Maomi.MQ" }]));
+  await writeFile(join(root, "docs/zh/map.json"), JSON.stringify([{ directory: "mq", title: "Maomi.MQ" }]));
   await writeFile(join(dir, "map.json"), JSON.stringify([
     { title: "消费者模式", children: [{ file: "retry.md", title: "重试" }] },
     { file: "intro.md", title: "入门" },
@@ -90,19 +90,20 @@ test("支持单字查询及字面量符号，二元组存在但不连续时不�
 test("模块下架后，旧链接、附件和热缓存搜索同时失效", async () => {
   const { getModuleContent } = await import("../src/lib/docs");
   const { resolveDocAsset } = await import("../src/lib/docs-asset");
-  const catalog = join(root, "docs/map.json");
-  await mkdir(join(root, "docs/images"), { recursive: true });
-  await writeFile(join(root, "docs/images/logo.png"), "shared");
-  await writeFile(join(root, "docs/mq/chart.png"), "chart");
+  const catalog = join(root, "docs/zh/map.json");
+  await mkdir(join(root, "docs/zh/images"), { recursive: true });
+  await writeFile(join(root, "docs/zh/images/logo.png"), "shared");
+  await writeFile(join(root, "docs/zh/mq/chart.png"), "chart");
   assert.equal((await search.searchDocs({ query: "C#" })).length, 1);
-  assert.equal((await resolveDocAsset(["mq", "retry.md"])).status, "ok");
+  assert.equal((await resolveDocAsset(["zh", "mq", "retry.md"])).status, "ok");
   await writeFile(catalog, "[]");
   try {
     assert.equal(await getModuleContent("mq", "zh"), null);
     assert.deepEqual(await search.searchDocs({ query: "C#" }), []);
-    assert.equal((await resolveDocAsset(["mq", "retry.md"])).status, "not_found");
-    assert.equal((await resolveDocAsset(["mq", "chart.png"])).status, "not_found");
-    assert.equal((await resolveDocAsset(["images", "logo.png"])).status, "ok");
+    // 模块下架后语言树里的文件与附件立即失效，共享图片不受影响。
+    assert.equal((await resolveDocAsset(["zh", "mq", "retry.md"])).status, "not_found");
+    assert.equal((await resolveDocAsset(["zh", "mq", "chart.png"])).status, "not_found");
+    assert.equal((await resolveDocAsset(["zh", "images", "logo.png"])).status, "ok");
   } finally {
     await writeFile(catalog, JSON.stringify([{ directory: "mq", title: "Maomi.MQ" }]));
   }
@@ -120,11 +121,12 @@ test("DuckDB 索引可重开，过期后并发查询使用更新后的同一份�
   });
   process.env.SEARCH_INDEX_TTL_MS = "10";
   assert.equal((await search.searchDocs({ query: "详细说明" })).length, 1);
-  await writeFile(join(root, "docs/mq/intro.md"), "更新后的章节");
+  await writeFile(join(root, "docs/zh/mq/intro.md"), "更新后的章节");
   await delay(20);
+  // 索引按完整路径（含语言前缀）收录：zh 命中，en 语料没有该模块时返回空，不再把 zh 文档改写成 en 地址。
   const results = await Promise.all(["zh", "en", "zh", "zh"].map((locale) =>
     search.searchDocs({ query: "更新后的章节", locale })));
   assert.equal(results[0][0].path, "/zh/mq/intro");
-  assert.equal(results[1][0].path, "/en/mq/intro");
+  assert.deepEqual(results[1], []);
   assert.deepEqual(await search.searchDocs({ query: "详细说明" }), []);
 });

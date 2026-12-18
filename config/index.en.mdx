@@ -1,0 +1,455 @@
+---
+title: Maomi Docs | C#, Cloud Native & AI in Practice
+description: A technical column by 痴者工良, sharing hands-on practices in C#, cloud native, and AI development.
+---
+
+<main id="top" class="maomi-home">
+  <nav class="home-nav" aria-label="Home navigation">
+    <button type="button" aria-label="Navigation menu" aria-controls="home-links" aria-expanded="false"><svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#Menu"></use></svg></button>
+    <div id="home-links">
+      <a href="#top">Home</a>
+      <a href="#columns">Columns</a>
+      <a href="/en/api">API &amp; MCP</a>
+      <a href="#author">About the Author</a>
+      <a class="home-external" href="https://github.com/whuanle" target="_blank">GitHub</a>
+      <a class="home-external" href="https://www.whuanle.cn" target="_blank">Blog</a>
+    </div>
+  </nav>
+  <section class="home-hero">
+    <img src="/docs/en/home/cat.svg" alt="" width="400" height="170" />
+    <h1>Maomi Docs</h1>
+    <p><span>A technical column by 痴者工良,</span><span> sharing hands-on practices in C#, cloud native, and AI development.</span></p>
+    <div class="home-actions">
+      <a href="#columns">Browse columns <svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#ArrowDown"></use></svg></a>
+      <button type="button" data-action="search"><svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#Search"></use></svg>Search docs</button>
+    </div>
+  </section>
+  <section id="author" class="home-author" aria-labelledby="author-name">
+    <div>
+      <h2 id="author-name">痴者工良</h2>
+      <strong>The senior programmer who gently talks you out of it</strong>
+      <p>Programmer, blogger, and amateur photographer. Works mostly with C#, Go, and Python, exploring microservice architecture, cloud native technologies, and artificial intelligence. Away from the keyboard, enjoys reading, photography, sports, cuddling cats, and traveling.</p>
+      <a href="https://www.whuanle.cn" target="_blank">Read the blog ↗</a>
+      <a href="https://github.com/whuanle" target="_blank">GitHub ↗</a>
+    </div>
+    <figure>
+      <img src="/docs/en/home/wechat.png" alt="QR code for the 面向云技术架构 WeChat Official Account" width="412" height="157" loading="lazy" />
+      <figcaption>Scan with WeChat to follow the official account for column updates</figcaption>
+    </figure>
+  </section>
+  <section class="home-catalog" id="columns" aria-labelledby="catalog-title">
+    <div class="home-toolbar">
+      <h2 id="catalog-title">Columns</h2>
+      <fieldset aria-label="Filter columns by topic">
+        <label><input type="radio" name="topic" value="all" />All</label>
+        <label><input type="radio" name="topic" value="maomi" />Maomi</label>
+        <label><input type="radio" name="topic" value="csharp" />C#</label>
+        <label><input type="radio" name="topic" value="cloud" />Cloud Native</label>
+        <label><input type="radio" name="topic" value="ai" />AI Development</label>
+      </fieldset>
+    </div>
+    <div class="home-cards">
+      <a href="/en/istio" data-topic="cloud">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="cyan"><svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#Network"></use></svg></i>
+        <h3>Istio</h3>
+        <p>Manage traffic with a service mesh and trace requests between services.</p>
+      </a>
+      <a href="https://docs.whuanle.cn/zh" data-topic="maomi csharp cloud ai">
+        <svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#ArrowUpRight"></use></svg>
+        <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/en/home/icons.svg#Layers"></use></svg></i>
+        <h3>More Columns (Chinese)</h3>
+        <p>The complete collection of tutorials is available on the Chinese site.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<style>
+/* 只在自定义首页取代模块菜单，保留服务内置的搜索和主题控件。 */
+div:has(> div > main.maomi-home) { max-width: none; padding: 0; }
+.maomi-home { background-color: var(--bg-primary); }
+body:has(.maomi-home) header:has([data-header-tool="search"]) {
+  --edge: max(32px, (100% - 1120px) / 2);
+  & > div { padding-inline: var(--edge); }
+  & > div > div { min-height: 64px; display: flex; justify-content: space-between; }
+  & a[title="返回首页"] { font-size: 18px; font-weight: 700; }
+  & a[title="返回首页"] span { display: block; }
+  & a[title="返回首页"] img { width: 32px; height: 32px; }
+  & nav, & [data-header-tool="api"], & [data-header-tool="search"] > button :is(kbd, span span) { display: none; }
+  & [data-header-tool="search"] > button {
+    width: 36px; min-width: 0; padding: 0; justify-content: center;
+    background: none; border: 0; color: var(--text-secondary);
+  }
+  & [data-header-tool="search"] > button svg { width: 19px; height: 19px; }
+  & [data-header-tool="search"] > button:hover { background: var(--bg-hover); }
+  @media (min-width: 1024px) {
+    & nav + div > div:first-child { display: flex; padding-right: 6px; border-right: 1px solid var(--line, var(--border-default)); }
+  }
+  @media (max-width: 1023px) {
+    & > div { padding-right: calc(var(--edge) + 40px); }
+  }
+  @media (max-width: 767px) { --edge: 20px; }
+}
+
+.home-nav {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: var(--site-header-height);
+  display: flex;
+  align-items: center;
+  z-index: 51;
+  font-size: 14px;
+}
+.home-nav button, .home-nav .home-external,
+body:has(header [data-header-tool="search"] input) .home-nav { display: none; }
+.home-nav div { display: flex; gap: 8px; }
+.home-nav a {
+  padding: 7px 16px;
+  white-space: nowrap;
+  border-radius: 30px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.home-nav a:hover { color: var(--ink); background: var(--bg-hover); }
+.home-nav a:first-child { color: var(--accent-700); background: var(--accent-50); }
+@media (max-width: 1023px) {
+  .home-nav { left: auto; right: var(--gutter); transform: none; }
+  .home-nav button { display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer; }
+  .home-nav .home-external { display: block; }
+  .home-nav div {
+    display: none;
+    position: fixed;
+    inset: var(--site-header-height) 0 auto;
+    max-height: calc(100dvh - var(--site-header-height));
+    overflow: auto;
+    padding: 16px;
+    gap: 4px;
+    flex-direction: column;
+    background: var(--bg-primary);
+    box-shadow: 0 8px 16px #152d511a;
+  }
+  .home-nav button[aria-expanded="true"] + div { display: flex; }
+}
+
+.maomi-home {
+  --ink: #151e32;
+  --muted: #606b7e;
+  --line: #e2e7ef;
+  --blue: #1566e7;
+  --wash: #f2f6fb;
+  --tile: #fff;
+  --glow: #e4f1ff;
+  --grid: #93b9ec35;
+  --gutter: 32px;
+  color: var(--ink);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  scroll-margin-top: var(--site-header-height);
+  padding-bottom: 64px;
+}
+
+.dark .maomi-home {
+  --ink: #f2f6ff;
+  --muted: #adb8c9;
+  --line: #313844;
+  --blue: #88baff;
+  --wash: #20252e;
+  --tile: #181b21;
+  --glow: #122c50;
+  --grid: #749cdb24;
+}
+
+.maomi-home :is(section, [id]) {
+  scroll-margin-top: calc(var(--site-header-height) + 28px);
+}
+
+.maomi-home :focus-visible, .home-toolbar label:has(:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.home-hero {
+  isolation: isolate;
+  position: relative;
+  text-align: center;
+  padding: 44px 20px 52px;
+  background: radial-gradient(ellipse 60% 73% at 50% 28%, var(--glow), transparent 98%);
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 38px 38px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 58% 78% at 50% 10%, #000 15%, transparent 100%);
+}
+
+.home-hero img {
+  margin-inline: auto;
+  width: 368px;
+}
+
+.home-hero h1 {
+  font-size: clamp(44px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: .035em;
+  margin: 10px 0 18px;
+}
+
+.home-hero p {
+  font-size: 19px;
+  line-height: 1.75;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.home-hero p span { display: inline-block; }
+
+.home-actions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.home-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  padding-inline: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .18s, transform .18s;
+}
+
+.home-actions a {
+  color: #fff;
+  background: #1269ef;
+  box-shadow: 0 4px 12px #0066ff38, inset 0 1px 0 #ffffff30;
+}
+
+.home-actions a svg { width: 18px; }
+.home-actions a:hover { background: #0058d8; }
+
+.home-actions button {
+  background: var(--tile);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 2px 4px #1a355008;
+}
+
+.home-actions button:hover { background: var(--wash); }
+
+.home-catalog, .home-author {
+  width: min(1120px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.home-toolbar, .home-author {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.maomi-home h2 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.home-toolbar fieldset {
+  display: flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--wash);
+}
+
+.home-toolbar label {
+  position: relative;
+  padding: 6px 17px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+}
+
+.home-toolbar label:hover { color: var(--ink); }
+
+.home-toolbar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.home-toolbar fieldset:not(:has(:checked)) label:first-child,
+.home-toolbar label:has(:checked) {
+  color: var(--blue);
+  font-weight: 600;
+  background: var(--tile);
+  box-shadow: 0 1px 5px #152d511c;
+}
+
+.home-catalog:has([value="maomi"]:checked) a:not([data-topic~="maomi"]),
+.home-catalog:has([value="cloud"]:checked) a:not([data-topic~="cloud"]),
+.home-catalog:has([value="csharp"]:checked) a:not([data-topic~="csharp"]),
+.home-catalog:has([value="ai"]:checked) a:not([data-topic~="ai"]) {
+  display: none;
+}
+
+.home-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.home-cards a {
+  flex: 1 1 calc((100% - 36px) / 3);
+  min-width: 0;
+  position: relative;
+  color: inherit;
+  background: var(--tile);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #21457406;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.home-cards a > svg {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: #94a0b2;
+}
+
+.home-cards a:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+  box-shadow: 0 8px 24px #1553a512;
+}
+
+.home-cards a:is(:hover, :focus-visible) > :is(h3, svg) {
+  color: var(--blue);
+}
+
+.home-cards .blue { --icon: #2369ec; }
+.home-cards .teal { --icon: #009b80; }
+.home-cards .purple { --icon: #8050e5; }
+.home-cards .orange { --icon: #e97716; }
+.home-cards .cyan { --icon: #078fcb; }
+
+.home-cards i {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  font: 750 23px/1 "Segoe UI", sans-serif;
+  color: var(--icon);
+  background: color-mix(in srgb, var(--icon) 10%, var(--tile));
+}
+
+.dark .home-cards i {
+  color: color-mix(in srgb, var(--icon) 55%, white);
+  background: color-mix(in srgb, var(--icon) 22%, var(--tile));
+}
+
+.home-cards i svg { width: 26px; height: 26px; }
+
+.home-cards h3 {
+  margin: 18px 0 6px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.home-cards p, .home-author p, .home-author figcaption {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+
+.home-author {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+  padding-bottom: 32px;
+  gap: 36px;
+}
+
+.home-author > div { max-width: 680px; }
+.home-author h2 { display: inline; margin-right: 12px; }
+.home-author strong { color: var(--muted); font-size: 14px; font-weight: 500; }
+.home-author p { margin: 10px 0; font-size: 15px; }
+.home-author a { color: var(--blue); margin-right: 20px; font-weight: 600; }
+.home-author a:hover { text-decoration: underline; }
+.home-author figure { width: min(100%, 280px); flex-shrink: 0; text-align: center; }
+.home-author img { border-radius: 14px; }
+.home-author figcaption { margin-top: 8px; font-size: 13px; }
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .home-cards a:hover { transform: translateY(-3px); }
+  .home-actions :is(a, button):hover { transform: translateY(-1px); }
+}
+
+@media (min-width: 961px) {
+  .home-catalog:has([value="csharp"]:checked) .home-cards a { flex-basis: calc(50% - 9px); }
+}
+
+@media (max-width: 960px) {
+  .home-cards a { flex-basis: calc(50% - 9px); }
+  .home-hero { padding-block: 40px 48px; }
+  .home-hero img { width: 320px; }
+}
+
+@media (max-width: 767px) {
+  .maomi-home { --gutter: 20px; padding-bottom: 40px; }
+  .home-hero { padding-block: 32px 40px; }
+  .home-hero img { width: 285px; }
+  .home-hero h1 { margin-block: 8px 14px; }
+  .home-hero p { font-size: 16px; }
+  .home-actions { gap: 10px; margin-top: 22px; }
+  .home-actions :is(a, button) { padding-inline: 18px; gap: 6px; font-size: 14px; height: 43px; }
+  .maomi-home h2 { font-size: 22px; }
+  .home-toolbar, .home-author { flex-direction: column; align-items: start; }
+  .home-toolbar { gap: 14px; }
+  .home-toolbar fieldset { width: 100%; }
+  .home-toolbar label { flex: 1 1 auto; padding: 8px 3px; font-size: 13px; }
+  .home-cards { margin-top: 16px; gap: 14px; }
+  .home-author { margin-bottom: 28px; padding-bottom: 26px; gap: 18px; }
+  .home-author figure { align-self: center; }
+}
+
+@media (max-width: 620px) {
+  .home-cards a { flex-basis: 100%; padding: 18px 20px; }
+  .home-cards i { display: inline-grid; width: 38px; height: 38px; border-radius: 11px; font-size: 19px; vertical-align: middle; }
+  .home-cards i svg { width: 22px; height: 22px; }
+  .home-cards h3 { display: inline-block; max-width: calc(100% - 72px); margin: 0 0 0 8px; vertical-align: middle; font-size: 17px; }
+  .home-cards p { margin-top: 10px; }
+  .home-cards a > svg { top: 18px; right: 16px; width: 16px; }
+}
+
+@media (max-width: 350px) {
+  .home-cards a { padding-inline: 14px; }
+  .home-cards h3 { font-size: 15px; }
+  .home-cards a > svg { right: 10px; }
+}
+</style>

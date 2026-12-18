@@ -4,6 +4,8 @@
 import type { CSSProperties, ImgHTMLAttributes } from "react";
 import { useState } from "react";
 import { X } from "lucide-react";
+import { LOCALES, type Locale } from "@/lib/i18n";
+import { useUi } from "@/lib/i18n-context";
 
 interface ZoomableImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> {
   src?: string;
@@ -19,29 +21,25 @@ export function ZoomableImage({
   ...imgProps
 }: ZoomableImageProps) {
   const [isZoomed, setIsZoomed] = useState(false);
+  const ui = useUi();
 
   if (!src) return null;
 
-  // 处理相对路径
+  // 处理相对路径。basePath 是相对 docs 根的目录：语言树为 <locale>/<module>/...
   let imageSrc = src;
   if (!src.startsWith("http") && !src.startsWith("/") && basePath) {
     const parts = basePath.split("/").filter(Boolean);
-    if (parts.length >= 2) {
-      const moduleId = parts[1];
-      const remainingPath = parts.slice(2).join("/");
-      if (remainingPath) {
-        imageSrc = `/docs/${moduleId}/${remainingPath}/${src}`;
-      } else {
-        imageSrc = `/docs/${moduleId}/${src}`;
-      }
-    }
+    const localePrefix = parts.length >= 2 && (LOCALES as readonly string[]).includes(parts[0]);
+    const base = localePrefix ? `/docs/${parts[0]}/${parts[1]}` : `/docs/${parts[0]}`;
+    const rest = (localePrefix ? parts.slice(2) : parts.slice(1)).join("/");
+    imageSrc = rest ? `${base}/${rest}/${src}` : `${base}/${src}`;
   }
 
   return (
     <>
       <img
         src={imageSrc}
-        alt={alt || "图片"}
+        alt={alt || ui.imageAlt}
         className={className ?? "max-w-full rounded-md my-6 cursor-zoom-in border border-[var(--border-default)]"}
         style={style as CSSProperties | undefined}
         {...imgProps}

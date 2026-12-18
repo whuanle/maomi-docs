@@ -11,6 +11,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeKatex from "rehype-katex";
 import { resolveDocHref, type DocLinks } from "@/lib/doc-links";
 import { rehypeNormalizeRaw, rehypeSanitizeHtml } from "@/lib/rehype-sanitize-html";
+import { GENERIC_TITLE_PATTERN } from "@/lib/i18n";
 import path from "path";
 import { stripFrontmatter } from "@/lib/markdown";
 import { ZoomableImage } from "./zoomable-image";
@@ -36,9 +37,9 @@ function rehypeArticleHeadings(title: string) {
     const text = { type: "text" as const, value: title };
     if (primary) {
       const label = primary.children.map((c) => c.type === "text" ? c.value : "").join("").trim();
-      if (hadTitle || label === title || /^(导读|文档说明|README)$/i.test(label)) {
+      if (hadTitle || label === title || GENERIC_TITLE_PATTERN.test(label)) {
         primary.tagName = "h1";
-        if (/^(导读|文档说明|README)$/i.test(label)) primary.children = [text];
+        if (GENERIC_TITLE_PATTERN.test(label)) primary.children = [text];
         return;
       }
     }

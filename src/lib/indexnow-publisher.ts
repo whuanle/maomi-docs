@@ -1,27 +1,36 @@
 import { getDocMetadata, listModules, publishedDirectories } from "@/lib/docs";
 import { loadHomePageMdx } from "@/lib/homepage";
 import { digest, syncIndexNow, verificationKey } from "@/lib/indexnow";
-import { getSiteConfig } from "@/lib/site-config";
+import { getSiteConfig, getSiteInfo } from "@/lib/site-config";
 import { getSiteUrl } from "@/lib/site-url";
 
 async function manifest() {
-  const [home, site, modules] = await Promise.all([loadHomePageMdx(), getSiteConfig(), listModules()]);
-  const pages: Record<string, string> = {
-    "/zh": digest([home, site.title, site.description, modules]),
-    "/zh/api": digest([site.title, Boolean(process.env.MCP_AUTH_TOKEN)]),
-  };
-  let count = 0;
-  for await (const { docs } of publishedDirectories("zh")) {
-    count++;
-    for (const ref of docs) {
-      const meta = await getDocMetadata(ref);
-      if (!meta) throw new Error("读取文档失败，停止同步");
-      if (meta.indexable) pages[ref.urlPath] = digest([
-        site.title, site.author, meta.searchTitle, meta.summary, meta.contentHash,
-      ]);
+  const { locales } = await getSiteConfig();
+  const pages: Record<string, string> = {};
+  let modulesTotal = 0;
+
+  // 每个语言一份发布清单：入口页用语言专属站名与首页，文档用各自的标题摘要。
+  for (const locale of locales) {
+    const [home, site, modules] = await Promise.all([
+      loadHomePageMdx(locale), getSiteInfo(locale), listModules(locale),
+    ]);
+    pages[`/${locale}`] = digest([home, site.title, site.description, modules]);
+    pages[`/${locale}/api`] = digest([site.title, Boolean(process.env.MCP_AUTH_TOKEN)]);
+    modulesTotal += modules.length;
+    let count = 0;
+    for await (const { docs } of publishedDirectories(locale)) {
+      count++;
+      for (const ref of docs) {
+        const meta = await getDocMetadata(ref);
+        if (!meta) throw new Error("读取文档失败，停止同步");
+        if (meta.indexable) pages[ref.urlPath] = digest([
+          site.title, site.siteConfig.author, meta.searchTitle, meta.summary, meta.contentHash,
+        ]);
+      }
     }
+    if (count !== modules.length) throw new Error("发布目录不完整");
   }
-  if (count !== modules.length || Object.keys(pages).length <= 2) throw new Error("发布目录不完整");
+  if (modulesTotal === 0 || Object.keys(pages).length <= 2 * locales.length) throw new Error("发布目录不完整");
   return pages;
 }
 

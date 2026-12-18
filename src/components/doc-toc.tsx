@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
 import type { ReactNode } from "react";
+import { useUi } from "@/lib/i18n-context";
 
 interface TocItem {
   id: string;
@@ -31,6 +32,7 @@ function getHeaderOffset() {
 export function DocToc({ containerId, markdownContent, articleStats }: DocTocProps) {
   const [items, setItems] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
+  const ui = useUi();
 
   useEffect(() => {
     let animationFrameId = 0;
@@ -102,7 +104,7 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
         {hasTocItems ? (
           <>
             <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-3 px-3">
-              本页目录
+              {ui.tocTitle}
             </h3>
             <ul className="space-y-1">
               {items.map((item) => (
@@ -140,7 +142,7 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 10l7-7m0 0l7 7m-7-7v18" />
               </svg>
-              回到顶部
+              {ui.backToTop}
             </button>
           </>
         ) : null}

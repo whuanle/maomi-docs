@@ -7,6 +7,8 @@ import { ChevronDown, Check, SquareCode } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { HeaderDropdownItem, HeaderItem } from "@/lib/header-navigation";
 import type { SiteLink } from "@/lib/site-config";
+import { isLocale } from "@/lib/i18n";
+import { useUi } from "@/lib/i18n-context";
 import { SiteLinkItem } from "./site-link-item";
 import { ThemeToggle } from "./theme-toggle";
 import { GlobalSearch } from "./global-search";
@@ -28,10 +30,17 @@ export function SiteHeader({
   const pathname = usePathname() ?? `/${locale}`;
   const headerRef = useRef<HTMLElement | null>(null);
   const { describe, tooltip } = useHeaderTooltip();
+  const ui = useUi();
 
   const homeHref = `/${locale}`;
 
   const activeId = pathname.split("/")[2];
+
+  // 语言切换：保留当前路径，仅替换首段语言。目标语言未翻译的页面由 404 页兜底。
+  const otherLocale = locale === "zh" ? "en" : "zh";
+  const switchHref = isLocale(locale) && isLocale(otherLocale)
+    ? pathname.replace(/^\/[^/]+/, `/${otherLocale}`)
+    : `/${otherLocale}`;
 
   useEffect(() => {
     const headerElement = headerRef.current;
@@ -70,7 +79,7 @@ export function SiteHeader({
             <Link
               href={homeHref}
               className="inline-flex min-w-0 items-center gap-2.5 whitespace-nowrap hover:opacity-80 transition-opacity"
-              title="返回首页"
+              title={ui.backToHome}
             >
               <Image
                 src="/logo.png"
@@ -128,15 +137,23 @@ export function SiteHeader({
               <Link
                 href={`/${locale}/api`}
                 data-header-tool="api"
-                aria-label="API 与 MCP"
+                aria-label={ui.apiLabel}
                 aria-current={activeId === "api" ? "page" : undefined}
                 className={navItemClass(activeId === "api")}
-                {...describe("API 与 MCP", "查看本站接口地址、MCP 客户端配置和调用示例。")}
+                {...describe(ui.apiLabel, ui.apiDesc)}
               >
                 <SquareCode aria-hidden className="size-4" />
                 API
               </Link>
               <GlobalSearch locale={locale} />
+              <Link
+                href={switchHref}
+                aria-label={ui.switchLocaleTitle}
+                title={ui.switchLocaleTitle}
+                className={navItemClass(false)}
+              >
+                {ui.switchLocale}
+              </Link>
               <ThemeToggle />
             </div>
             {tooltip}

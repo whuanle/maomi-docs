@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Eye, ThumbsUp } from "lucide-react";
+import { useUi } from "@/lib/i18n-context";
 
 interface ArticleStatsProps {
   docPath: string;
@@ -78,6 +79,7 @@ export function ArticleStats({
   const [likes, setLikes] = useState(initialLikes);
   const [liked, setLiked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const ui = useUi();
 
   // 首屏后：上报一次阅读（总阅读量，每次访问 +1）并读取本地点赞状态。
   // 统计由客户端唯一上报，服务端只读取，避免一次访问被计两次。
@@ -141,7 +143,7 @@ export function ArticleStats({
         <span className="flex items-center gap-1.5 select-none">
           <Eye className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
           <span className="text-base font-semibold text-[var(--text-primary)]">{views}</span>
-          <span className="text-sm text-[var(--text-muted)]">阅读</span>
+          <span className="text-sm text-[var(--text-muted)]">{ui.views}</span>
         </span>
 
         {/* 点赞按钮 */}
@@ -153,7 +155,7 @@ export function ArticleStats({
           className={`flex items-center gap-1.5 transition-colors select-none ${
             liked ? "text-[var(--accent-600)] cursor-default" : "text-[var(--text-muted)] hover:text-[var(--accent-600)] cursor-pointer"
           }`}
-          title={liked ? "今天已点赞" : "点赞"}
+          title={liked ? ui.likedToday : ui.like}
         >
           <ThumbsUp
             className={`w-4 h-4 ${liked ? "fill-current" : ""}`}
@@ -161,7 +163,7 @@ export function ArticleStats({
           />
           <span className="text-base font-semibold text-[var(--text-primary)]">{likes}</span>
           <span className={`text-sm ${liked ? "text-[var(--accent-600)]" : "text-[var(--text-muted)]"}`}>
-            {liked ? "已赞" : "点赞"}
+            {liked ? ui.liked : ui.like}
           </span>
         </button>
       </div>
@@ -173,7 +175,7 @@ export function ArticleStats({
     <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
       <span className="flex items-center gap-1.5 select-none">
         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>阅读 {views}</span>
+        <span>{ui.views} {views}</span>
       </span>
       <button
         type="button"
@@ -185,10 +187,10 @@ export function ArticleStats({
             ? "border-[var(--accent-600)] text-[var(--accent-600)] bg-[var(--accent-50)] cursor-default"
             : "border-[var(--border-default)] hover:border-[var(--accent-600)] hover:text-[var(--accent-600)] cursor-pointer"
         }`}
-        title={liked ? "今天已点赞" : "点赞"}
+        title={liked ? ui.likedToday : ui.like}
       >
         <ThumbsUp className={`w-3.5 h-3.5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
-        <span>点赞 {likes}</span>
+        <span>{ui.like} {likes}</span>
       </button>
     </div>
   );

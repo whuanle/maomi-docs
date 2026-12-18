@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { HomepageMdxRenderer } from "@/components/homepage-mdx-renderer";
 import { loadHomePageMdx } from "@/lib/homepage";
-import { getSiteConfig } from "@/lib/site-config";
+import { getSiteInfo, isSupportedLocale } from "@/lib/site-config";
 import { getAbsoluteUrl } from "@/lib/site-url";
+import { notFound } from "next/navigation";
+import { ogLocale } from "@/lib/i18n";
 
 export async function generateMetadata({
   params,
@@ -10,14 +12,14 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const [{ frontmatter }, siteConfig, absoluteUrl] = await Promise.all([
-    loadHomePageMdx(),
-    getSiteConfig(),
+  const [home, site, absoluteUrl] = await Promise.all([
+    loadHomePageMdx(locale),
+    getSiteInfo(locale),
     getAbsoluteUrl(`/${locale}`),
   ]);
 
-  const title = frontmatter.title || siteConfig.title;
-  const description = frontmatter.description || siteConfig.description;
+  const title = home.frontmatter.title || site.title;
+  const description = home.frontmatter.description || site.description;
   return {
     title: { absolute: title },
     description,
@@ -25,9 +27,9 @@ export async function generateMetadata({
     openGraph: absoluteUrl
       ? {
           type: "website",
-          locale: "zh_CN",
+          locale: ogLocale(locale),
           url: absoluteUrl,
-          siteName: siteConfig.title,
+          siteName: site.title,
           title,
           description,
         }
@@ -40,8 +42,10 @@ export async function generateMetadata({
   };
 }
 
-export default async function HomePage() {
-  const { content } = await loadHomePageMdx();
+export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  if (!(await isSupportedLocale(locale))) notFound();
+  const { content } = await loadHomePageMdx(locale);
 
   return (
     <div className="min-h-screen bg-[var(--bg-secondary)]">

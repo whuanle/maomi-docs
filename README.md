@@ -77,26 +77,34 @@ Markdown 渲染：
 
 ### 推荐目录结构
 
-推荐把宿主机上的内容组织成下面这样，然后将 `config/` 和 `docs/` 挂载到容器内：
+推荐把宿主机上的内容组织成下面这样，然后将 `config/` 和 `docs/` 挂载到容器内。每种语言一个目录，`site.json` 的 `locales` 决定开放哪些语言：
 
 ```text
 your-doc-site/
 ├── config/
 │   ├── site.json
-│   ├── index.mdx
+│   ├── index.mdx          # 中文首页；英文首页为 index.en.mdx
 │   └── custom-head.html
 └── docs/
-    ├── map.json
-    └── kubernetes/
-        ├── README.md
+    ├── zh/
+    │   ├── map.json
+    │   └── kubernetes/
+    │       ├── README.md
+    │       ├── map.json
+    │       ├── 01.quick-start.md
+    │       ├── 02.install.md
+    │       └── advanced/
+    │           ├── map.json
+    │           ├── README.md
+    │           └── 01.scheduler.md
+    └── en/                # 只放已翻译的模块，未翻译模块不出现在英文导航
         ├── map.json
-        ├── 01.quick-start.md
-        ├── 02.install.md
-        └── advanced/
+        └── kubernetes/
             ├── map.json
-            ├── README.md
-            └── 01.scheduler.md
+            └── 01.quick-start.md
 ```
+
+> 注意：旧版布局把中文内容直接放在 `docs/` 根下（`docs/kubernetes/...`、`docs/map.json`）。升级到新布局后，旧的原文件地址（如 `/docs/kubernetes/01.quick-start.md`）会自动 308 跳转到 `/docs/zh/...`，页面主地址 `/zh/...` 不受影响。
 
 
 
@@ -111,10 +119,10 @@ your-doc-site/
 
 其中：
 
-- `config/site.json` 控制站点标题、头部链接、页脚链接和备案信息
-- `config/index.mdx` 可选，用于覆盖首页内容
+- `config/site.json` 控制站点标题、头部链接、页脚链接、备案信息和开放的语言（`locales`）
+- `config/index.mdx` 可选，用于覆盖中文首页内容；`config/index.en.mdx` 覆盖英文首页
 - `config/custom-head.html` 可选，用于放统计代码或站点验证标签
-- `docs/map.json` 控制模块列表
+- `docs/<locale>/map.json` 控制该语言的模块列表
 - 每个模块目录下的 `map.json` 控制左侧导航顺序和分组
 
 

@@ -23,6 +23,7 @@ interface WebSiteSchemaInput {
   title: string;
   description: string;
   author?: string;
+  locale?: string;
 }
 
 /**
@@ -34,14 +35,15 @@ export function buildWebSiteSchema({
   title,
   description,
   author,
+  locale = "zh",
 }: WebSiteSchemaInput) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: title,
-    url: siteUrl + "/zh",
+    url: siteUrl + "/" + locale,
     description,
-    inLanguage: "zh-CN",
+    inLanguage: locale === "zh" ? "zh-CN" : locale,
     publisher: author
       ? {
           "@type": "Organization",

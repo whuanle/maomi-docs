@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { listModules } from "./docs";
+import { getSiteConfig } from "./site-config";
 
 /**
  * 文档静态资源（/docs/** → /api/docs/**）的统一解析与校验。
@@ -167,10 +168,21 @@ export async function resolveDocAsset(segments: string[]): Promise<DocAssetResol
   }
 
   // 已下架的模块仍会保留源文件。共享图片等不带模块目录表的文件夹保持可用。
+  // 语言树（/docs/<locale>/<module>/...）按对应语言的模块表校验。
   const parts = path.relative(DOCS_ROOT, realPath).split(path.sep);
-  if (parts.length > 1) {
+  const configured = await getSiteConfig();
+  if (configured.locales.includes(parts[0] as never)) {
+    if (parts.length > 2) {
+      const moduleId = parts[1];
+      const published = (await listModules(parts[0])).some((item) => item.id === moduleId);
+      if (!published && await fs.stat(path.join(DOCS_ROOT, parts[0], moduleId, "map.json")).catch(() => null)) {
+        return { status: "not_found" };
+      }
+    }
+  } else if (parts.length > 1) {
+    // 兼容旧布局的过渡场景：模块已迁入 docs/zh，旧模块目录仍在磁盘上时按 zh 表拦截下架模块。
     const moduleId = parts[0];
-    const published = (await listModules()).some((item) => item.id === moduleId);
+    const published = (await listModules("zh")).some((item) => item.id === moduleId);
     if (!published && await fs.stat(path.join(DOCS_ROOT, moduleId, "map.json")).catch(() => null)) {
       return { status: "not_found" };
     }
@@ -198,4 +210,17 @@ export function isCrossOriginReadableAsset(ext: string) {
   // 只有图片/音视频/字体允许被外站直接引用（文档配图、嵌入播放器）。
   // 文本类资源（md/json/yml…）不给 ACAO，避免被任意站点跨域读取文档内容。
   return CACHEABLE_ASSET_EXTENSIONS.has(ext);
+}
+
+/**
+ * 旧布局地址判定：zh 内容原在 docs 根（/docs/<module>/...、/docs/home/...），
+ * 迁入 docs/zh 后，已知 zh 条目的旧地址应单跳 308 到语言树；zh/en 前缀与未知路径不跳。
+ */
+export async function resolveLegacyDocsRedirect(segments: string[]): Promise<string | null> {
+  const first = segments[0];
+  if (!first || first === "zh" || first === "en") return null;
+  const configured = await getSiteConfig();
+  if (configured.locales.includes(first as never)) return null;
+  const known = first === "home" || (await listModules("zh")).some((item) => item.id === first);
+  return known ? `/docs/zh/${segments.map(encodeURIComponent).join("/")}` : null;
 }

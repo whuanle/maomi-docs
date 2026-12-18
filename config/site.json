@@ -2,6 +2,13 @@
   "title": "猫咪文档",
   "description": "探索技术文档和教程",
   "url": "https://docs.whuanle.cn",
+  "locales": ["zh", "en"],
+  "localeSites": {
+    "en": {
+      "title": "Maomi Docs",
+      "description": "Explore technical docs and tutorials on C#, cloud native and AI."
+    }
+  },
   "docAliases": {
     "/zh/kubernetes/2.deploy/2.deploy": "/zh/kubernetes/2.deploy/README",
     "/zh/kubernetes/2.deploy/4.kubeadm_prox": "/zh/kubernetes/2.deploy/4.kubeadm_proxy",
