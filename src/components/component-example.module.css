@@ -1,0 +1,253 @@
+.reference {
+  container-type: inline-size;
+  --rule: 1px solid var(--border-default);
+}
+.reference :global(.docs-prose) { font-size: 14px; line-height: 1.95; }
+.reference :global(.docs-prose) h1 {
+  font-size: clamp(26px, 4cqw, 32px);
+  line-height: 1.35;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.reference :global(.docs-prose) h2 {
+  font-size: clamp(21px, 3cqw, 24px);
+  font-weight: 550;
+  margin: 38px 0 14px;
+  scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+.reference :global(.docs-prose) h3 { font-size: 18px; font-weight: 550; margin: 26px 0 12px; }
+.reference :global(.docs-prose) a { overflow-wrap: anywhere; }
+.reference :global(.docs-prose) code:not(pre code) {
+  font-size: .93em;
+  color: var(--text-prose);
+  border: var(--rule);
+  background: var(--bg-secondary);
+  padding: 1px 4px;
+}
+.reference :global(.nsh-import) {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 4px 12px;
+  color: var(--text-secondary);
+  margin-top: -4px;
+  padding-bottom: 22px;
+  border-bottom: var(--rule);
+  font-size: 14px;
+  line-height: 26px;
+}
+.reference :global(.nsh-import) pre {
+  background: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: inherit;
+}
+.reference :global(.nsh-import) pre code { font-size: 13px; }
+.reference :global(.nsh-import) p {
+  grid-area: 2 / 2;
+  margin: 0;
+}
+.reference :global(.nsh-import) > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+.reference :global(.nsh-import) :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 400;
+  cursor: pointer;
+}
+.reference :global(.nsh-import) :is(a, button):hover { color: var(--accent-600); text-decoration: none; }
+
+.reference :global(.nsh-table) {
+  margin-block: 16px 24px;
+  overflow-x: auto;
+  border-radius: 8px 8px 0 0;
+}
+.reference :global(.nsh-table) table {
+  display: table;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  min-width: 580px;
+}
+.reference :global(.nsh-table) :is(th, td) {
+  border: 0;
+  border-bottom: var(--rule);
+  padding: 13px 14px;
+  min-width: 88px;
+  vertical-align: top;
+}
+.reference :global(.nsh-table) th {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.reference :global(.nsh-table) td:last-child { min-width: 220px; }
+.reference :global(.nsh-table) tr:nth-child(even) { background: transparent; }
+.reference :global(.nsh-table) tr:hover { background: var(--accent-50); }
+.reference :global(.nsh-table) td code:not(pre code) {
+  background: none;
+  border: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.reference :global(.nsh-table) td:first-child code:not(pre code) {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.reference :global(.nsh-table) td:nth-child(2) code:not(pre code) { color: var(--accent-700); }
+.reference :global(.nsh-table) td:nth-child(3):not(:last-child) code:not(pre code) { white-space: nowrap; }
+
+.reference :global(.nsh-gallery), .reference :global(.nsh-comparison) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.reference :global(.nsh-comparison) p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.reference :global(.nsh-comparison) p > img { margin: 0 auto 8px; }
+.reference :global(.nsh-comparison) img + br { display: none; }
+.reference :global(.nsh-example) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 16px 0;
+  border: var(--rule);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  transition: border-color .18s, box-shadow .18s;
+  overflow: hidden;
+  scroll-margin-top: calc(var(--site-header-height) + 12px);
+}
+.reference :global(.nsh-example):is(:focus-within, :hover) {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 16px #152f590b;
+}
+.reference :global(.nsh-gallery) > :global(.nsh-example) { margin: 0; }
+.reference :global(.nsh-example)[data-expanded="true"] { grid-column: 1 / -1; }
+.reference :global(.nsh-example) iframe { margin: 0; aspect-ratio: auto; }
+@container (max-width: 626px) {
+  .reference :global(#ButtonPlayground) iframe { height: 404px !important; }
+}
+@container (max-width: 480px) {
+  .reference :global(#ButtonVariants) iframe { height: 556px !important; }
+}
+@container (max-width: 262px) {
+  .reference :global(#ButtonVariants) iframe { height: 796px !important; }
+}
+@container (max-width: 360px) {
+  .reference :global(#ButtonPlayground) iframe { height: 454px !important; }
+}
+.reference :global(.nsh-example) > p { margin: 0; }
+.reference :global(.nsh-example) h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 22px;
+  scroll-margin-top: calc(var(--site-header-height) + 200px);
+}
+.reference :global(.nsh-example) h3::before, .reference :global(.nsh-example) h3::after {
+  content: "";
+  width: 14px;
+  border-top: var(--rule);
+}
+.reference :global(.nsh-example) h3::after { flex: 1; }
+.reference :global(.nsh-example) h3 + p {
+  margin: 10px 23px 18px;
+  color: var(--text-secondary);
+  line-height: 1.85;
+}
+.reference :global(.nsh-actions) {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  border-top: var(--rule);
+  padding: 5px 12px;
+  gap: 3px;
+}
+.reference :global(.nsh-actions) :is(button, a) {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.reference :global(.nsh-actions) :is(button, a):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--accent-600);
+  background: var(--accent-50);
+}
+.reference :global(.nsh-actions) button[aria-expanded] {
+  display: flex;
+  padding: 0 10px;
+  margin-right: auto;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent-600);
+  width: auto;
+  white-space: nowrap;
+}
+.reference :global(.nsh-actions) [aria-label]:is(:hover, :focus-visible, [data-feedback="true"])::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.reference :global(.nsh-actions) button:last-child::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.reference :global(.nsh-example) > pre, .reference :global(.nsh-example) :global(.nsh-code-tabs) {
+  order: 2;
+  margin: 0;
+  border: 0;
+  border-top: var(--rule);
+  border-radius: 0;
+}
+.reference :global(.nsh-example) > pre { max-height: 580px; }
+.reference :global(.nsh-example)[data-expanded="false"] pre,
+.reference :global(.nsh-example)[data-expanded="false"] :global(.nsh-code-tabs) { display: none; }
+.reference :global(.nsh-code-tabs) { border-radius: 9px; box-shadow: none; }
+
+@container (max-width: 700px) {
+  .reference :global(.nsh-gallery) { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 560px) {
+  .reference :global(.nsh-comparison) { grid-template-columns: minmax(0, 1fr); }
+  .reference :global(.nsh-import) { grid-template-columns: 32px minmax(0, 1fr); }
+  .reference :global(.nsh-example) h3 + p { margin-inline: 16px; }
+  .reference :global(.nsh-actions) { padding-inline: 5px; gap: 0; }
+  .reference :global(.nsh-actions) :is(button, a)[aria-label] { width: 40px; height: 40px; }
+}

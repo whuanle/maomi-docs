@@ -6,7 +6,7 @@ import { MAX_QUERY_LENGTH, type SearchPage, type SearchResultItem } from "@/cont
 import { searchTerms } from "@/lib/search-terms";
 import { useUi } from "@/lib/i18n-context";
 
-export function GlobalSearch({ locale }: { locale: string }) {
+export function GlobalSearch({ locale, label }: { locale: string; label?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ui = useUi();
@@ -38,7 +38,7 @@ export function GlobalSearch({ locale }: { locale: string }) {
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <span className="hidden sm:inline">{ui.search}</span>
+          <span className="hidden sm:inline">{label ?? ui.search}</span>
         </span>
         <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded text-[var(--text-muted)]">
           ⌘K
@@ -126,7 +126,7 @@ function SearchResults({ query, locale, ui, onSelect }: {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, locale, offset, attempt]);
+  }, [query, locale, offset, attempt, ui.searchFailed, ui.searchRateLimited, ui.searchUnavailable]);
 
   const pattern = searchTerms(query)
     .sort((a, b) => b.length - a.length)

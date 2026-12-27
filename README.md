@@ -181,7 +181,7 @@ your-doc-site/
 
 ### 顶部导航分组
 
-在 `config/site.json` 中配置 `headerGroups`，每组的 `label` 是菜单名，`modules` 按下拉菜单的显示顺序填写 `docs/map.json` 中的 `directory`。
+在 `config/site.json` 中配置 `headerGroups`，每组的 `label` 是菜单名，`modules` 按下拉菜单的显示顺序填写 `docs/<locale>/map.json` 中的 `directory`。
 
 每组还可以用 `labels` 给子菜单设置简称，例如 `"labels": { "maomi_runtime": "模型运行时" }`。文档页和搜索结果仍使用原始模块名。
 
@@ -199,7 +199,7 @@ your-doc-site/
 
 分组占用原导航中最靠前的成员位置，不改变文档地址和侧栏。可在数组中继续添加分组。不存在的模块会跳过，同一模块只归入第一个有效分组。少于两个有效成员的分组不生效。删除该字段或设为 `[]` 即可恢复平铺导航。
 
-鼠标悬停或键盘聚焦时，顶栏和下拉菜单中的模块会显示 `docs/map.json` 里的 `description`。分组按钮使用上例中的 `description`，留空时列出组内模块名。按 Esc 可关闭介绍。
+鼠标悬停或键盘聚焦时，顶栏和下拉菜单中的模块会显示 `docs/<locale>/map.json` 里的 `description`。分组按钮使用上例中的 `description`，留空时列出组内模块名。按 Esc 可关闭介绍。
 
 ### 首页内容 `config/index.mdx`
 
@@ -219,9 +219,9 @@ your-doc-site/
 
 
 
-### 文档模块入口 `docs/map.json`
+### 文档模块入口 `docs/<locale>/map.json`
 
-根目录下的 `docs/map.json` 用来声明有哪些文档模块，以及它们在顶部导航中的顺序。示例：
+每种语言单独配置模块列表和顶部导航顺序。例如，中文站使用 `docs/zh/map.json`。
 
 ```json
 [
@@ -240,11 +240,12 @@ your-doc-site/
 
 字段说明：
 
-- `directory`：模块目录名，必须和 `docs/` 下的实际文件夹一致
+- `directory`：模块目录名，必须和 `docs/<locale>/` 下的实际文件夹一致
 - `title`：顶部导航显示名称
 - `order`：排序值，数字越小越靠前
 - `description`：可选，顶部菜单悬停时显示的模块介绍，留空时不显示提示
 - `icon`：可选，预留的模块元信息
+- `hideHeader` 可选。设为 `true` 后，进入该模块时隐藏全站页头，其他页面的导航仍保留这个模块的入口。
 
 
 
@@ -253,7 +254,7 @@ your-doc-site/
 每个模块都建议是一个独立目录，例如：
 
 ```text
-docs/
+docs/zh/
 ├── map.json
 └── kubernetes/
     ├── README.md
@@ -277,7 +278,7 @@ docs/
 
 
 
-### 模块导航 `docs/<module>/map.json`
+### 模块导航 `docs/<locale>/<module>/map.json`
 
 模块目录下的 `map.json` 控制左侧导航的显示名称、顺序和分组。一个常见示例如下：
 
@@ -314,7 +315,7 @@ docs/
 
 
 
-这里有两种组织方式：
+目录支持三种条目。
 
 - `file` 指向 `.md` 文件：表示一篇实际文档
 - `children`：表示一个纯分组节点，可以把多个文件组织在同一组下面
@@ -322,6 +323,39 @@ docs/
 
 如果某个 `file` 指向了目录，但目录里没有 `map.json`，该目录不会出现在导航中。
 
+### 为文档目录隐藏全站页头
+
+如果一个模块要用自己的导航，在 `docs/zh/map.json` 中给它的菜单条目加上 `"hideHeader": true` 即可。比如以下配置只影响中文站的 `/zh/guide` 及其下的文档。
+
+```json
+[
+  { "directory": "guide", "title": "开发指南", "hideHeader": true },
+  { "directory": "reference", "title": "参考手册" }
+]
+```
+
+也可以只改模块或子目录自己的 `map.json`。把原数组放进 `items`，在同一层设置 `hideHeader`。例如在 `docs/zh/guide/map.json` 中，导读和教程会隐藏页头，常见问题页恢复全站导航。
+
+```json
+{
+  "hideHeader": true,
+  "items": [
+    { "file": "README.md", "title": "导读" },
+    { "file": "tutorial", "title": "教程" },
+    { "file": "faq.md", "title": "常见问题", "hideHeader": false }
+  ]
+}
+```
+
+默认显示全站页头。目录、`children` 分组和单篇文档继承上级配置，离文档最近的布尔值生效。原有数组格式仍可使用，字符串 `"true"` 和 `"false"` 会被忽略。
+
+隐藏时，页面不渲染全站页头及其占位，侧栏、文章目录和页脚照常显示。站点不会自动生成替代导航。可以在 Markdown 正文中加入自己的导航，例如在标题下写入以下内容。
+
+```html
+<nav aria-label="开发指南">
+  <a href="/zh/guide">开发指南</a> · <a href="/zh">更多文档</a>
+</nav>
+```
 
 
 ### Markdown 文档怎么写

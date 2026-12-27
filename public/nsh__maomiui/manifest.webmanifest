@@ -1,0 +1,11 @@
+{
+  "id": "cn.whuanle.maomi.webdocs",
+  "name": "runtime",
+  "short_name": "runtime",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}

@@ -62,6 +62,7 @@ export interface UiStrings {
   toLight: string;
   toDark: string;
   imageAlt: string;
+  closeImage: string;
   apiLabel: string;
   apiDesc: string;
   switchLocale: string;
@@ -108,6 +109,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     toLight: "切换到亮色主题",
     toDark: "切换到暗色主题",
     imageAlt: "图片",
+    closeImage: "关闭图片预览",
     apiLabel: "API 与 MCP",
     apiDesc: "查看本站接口地址、MCP 客户端配置和调用示例。",
     switchLocale: "English",
@@ -152,6 +154,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     toLight: "Switch to light theme",
     toDark: "Switch to dark theme",
     imageAlt: "Image",
+    closeImage: "Close image preview",
     apiLabel: "API & MCP",
     apiDesc: "Endpoint addresses, MCP client configuration and call examples.",
     switchLocale: "中文",

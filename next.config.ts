@@ -92,6 +92,7 @@ function buildSecurityHeaders() {
 }
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1"],
   output: "standalone",
   // 旧版开发资源曾被标记为一年内不可变。换用带版本的 URL，避免普通刷新复用旧脚本。
   ...(isDev && !process.env.NEXT_DEPLOYMENT_ID ? { deploymentId: "dev-v2" } : {}),
@@ -118,6 +119,25 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: buildSecurityHeaders(),
+      },
+      // 仅允许本站嵌入随应用发布的 NSH 演示页。运行时动态写入 import map 并加载 Blob 模块。
+      {
+        source: "/nsh__maomiui/:demo([A-Za-z][A-Za-z0-9]*).html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' blob:",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' blob: data:",
+              "object-src 'none'",
+              "base-uri 'none'",
+              "frame-ancestors 'self'",
+            ].join("; "),
+          },
+        ],
       },
     ];
   },

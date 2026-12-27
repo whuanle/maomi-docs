@@ -5,6 +5,8 @@ interface TabCodeBlock {
   value: string;
   lang: string;
   defaultTab: boolean;
+  preview?: string;
+  previewHeight?: string;
 }
 
 interface CodeTabGroup {
@@ -15,6 +17,8 @@ interface CodeTabGroup {
 
 const TAB_META_RE = /\btab\s*=\s*"([^"]*)"/;
 const DEFAULT_FLAG_RE = /\bdefault\b/i;
+const PREVIEW_RE = /\bpreview\s*=\s*"([A-Za-z][A-Za-z0-9]*)"/;
+const PREVIEW_HEIGHT_RE = /\bpreviewHeight\s*=\s*"([1-9]\d{1,2})"/;
 
 /**
  * 从代码块的 meta 字符串中解析 tab 标签。
@@ -49,7 +53,8 @@ function escapeHtml(input: string): string {
   return input
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 /**
@@ -68,7 +73,10 @@ function buildCodeTabsHtml(tabs: TabCodeBlock[]): string {
     })
     .join("\n");
 
-  return `<div class="codetabs">\n${itemsHtml}\n    </div>`;
+  const demo = tabs.find(tab => tab.preview);
+  let attributes = demo ? ` data-preview="${demo.preview}"` : "";
+  if (demo?.previewHeight) attributes += ` data-preview-height="${demo.previewHeight}"`;
+  return `<div class="codetabs"${attributes}>\n${itemsHtml}\n    </div>`;
 }
 
 /**
@@ -87,6 +95,8 @@ function buildCodeTabsHtml(tabs: TabCodeBlock[]): string {
  *
  * 这两个相邻的代码块会被合并成一个可切换的 Tab 组。
  * 中间有空行没关系；只要中间没有非 tab 内容，就视为同一组。
+ * nsh__maomiui 中用 tsx tab="TSX" preview="RustCounter" 与 rust tab="Rust"
+ * 并排展示源码。preview 指向本模块的同名 Web 示例，previewHeight="176" 指定表单预览高度。
  */
 export function remarkCodeTabs() {
   return (tree: Root) => {
@@ -123,6 +133,8 @@ export function remarkCodeTabs() {
             value: codeNode.value ?? "",
             lang: codeNode.lang ?? "",
             defaultTab: isDefault,
+            preview: codeNode.meta?.match(PREVIEW_RE)?.[1],
+            previewHeight: codeNode.meta?.match(PREVIEW_HEIGHT_RE)?.[1],
           });
           i += 1;
         }

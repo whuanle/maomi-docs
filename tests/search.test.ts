@@ -23,6 +23,9 @@ before(async () => {
   await writeFile(join(dir, "retry.md"), [
     "---", "title: 消息重试", "private: hiddenMetadata", "---",
     "# 消息重试", "C# 接口 `IConsumer<TEvent>`", "参考 [队列指南](hiddenTarget.md)",
+    '<div class="nsh-example" id="hiddenDemo">',
+    '<iframe src="/hiddenDemo.html" title="重试演示"></iframe>', '</div>',
+    '<a href="/hiddenDemo.html" target="_blank">独立打开</a>',
     "---", "## 失败处理", "使用 kube-apiserver", "---",
     "```csharp", "builder.Services.AddMaomiMQ();", "string queue_name;", "```",
   ].join("\n"));
@@ -47,7 +50,7 @@ after(async () => {
 });
 
 test("保留代码、技术符号、链接文字和分隔线之间的正文", async () => {
-  for (const query of ["C#", "IConsumer<TEvent>", "队列指南", "kube-apiserver", "builder.Services.AddMaomiMQ", "queue_name"]) {
+  for (const query of ["C#", "IConsumer<TEvent>", "队列指南", "独立打开", "kube-apiserver", "builder.Services.AddMaomiMQ", "queue_name"]) {
     const results = await search.searchDocs({ query });
     assert.equal(results[0]?.path, "/zh/mq/retry", query);
     assert.ok(results[0].snippet.includes(query), query);
@@ -55,7 +58,7 @@ test("保留代码、技术符号、链接文字和分隔线之间的正文", as
 });
 
 test("不收录元数据、链接地址和未发布文件", async () => {
-  for (const query of ["hiddenMetadata", "hiddenTarget", "unlistedDraft", "  "]) {
+  for (const query of ["hiddenMetadata", "hiddenTarget", "hiddenDemo", "iframe", "nsh-example", "unlistedDraft", "  "]) {
     assert.deepEqual(await search.searchDocs({ query }), [], query);
   }
 });

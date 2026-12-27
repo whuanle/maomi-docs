@@ -3,8 +3,9 @@
 
 import type { CSSProperties, ImgHTMLAttributes } from "react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { LOCALES } from "@/lib/i18n";
 import { useUi } from "@/lib/i18n-context";
 
 interface ZoomableImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> {
@@ -43,30 +44,44 @@ export function ZoomableImage({
         className={className ?? "max-w-full rounded-md my-6 cursor-zoom-in border border-[var(--border-default)]"}
         style={style as CSSProperties | undefined}
         {...imgProps}
-        onClick={() => setIsZoomed(true)}
+        role="button"
+        tabIndex={0}
+        aria-haspopup="dialog"
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setIsZoomed(true);
+        }}
+        onKeyDown={event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setIsZoomed(true);
+          }
+        }}
       />
 
-      {isZoomed && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setIsZoomed(false)}
+      {isZoomed && createPortal(
+        <dialog
+          ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
+          aria-label={alt || ui.imageAlt}
+          className="fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none items-center justify-center bg-black/90 p-4 backdrop:bg-transparent"
+          onClose={() => setIsZoomed(false)}
+          onClick={event => event.currentTarget.close()}
         >
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsZoomed(false);
-            }}
+            type="button"
+            aria-label={ui.closeImage}
             className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
           >
             <X className="w-6 h-6 text-white" />
           </button>
           <img
             src={imageSrc}
-            alt={alt || "图片"}
+            alt={alt || ui.imageAlt}
             className="max-w-full max-h-[90vh] object-contain"
             onClick={(e) => e.stopPropagation()}
           />
-        </div>
+        </dialog>,
+        document.body
       )}
     </>
   );

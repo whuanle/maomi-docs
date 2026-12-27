@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HomepageMdxRenderer } from "@/components/homepage-mdx-renderer";
+import { SitePage } from "@/components/site-page";
 import { loadHomePageMdx } from "@/lib/homepage";
 import { getSiteInfo, isSupportedLocale } from "@/lib/site-config";
 import { getAbsoluteUrl } from "@/lib/site-url";
@@ -48,8 +49,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const { content } = await loadHomePageMdx(locale);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-secondary)]">
-      <HomepageMdxRenderer content={content} />
-    </div>
+    <SitePage locale={locale}>
+      <div className="min-h-screen bg-[var(--bg-secondary)]">
+        <HomepageMdxRenderer content={content} />
+      </div>
+    </SitePage>
   );
 }

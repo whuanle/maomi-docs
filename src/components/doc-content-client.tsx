@@ -17,6 +17,10 @@ import { stripFrontmatter } from "@/lib/markdown";
 import { ZoomableImage } from "./zoomable-image";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { CodeTabs } from "./doc-tabs";
+import { ComponentExample } from "./component-example";
+import { ComponentIcons } from "./component-icons";
+import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
+import { Github, MessageSquare } from "lucide-react";
 import { remarkCodeTabs } from "@/lib/remark-code-tabs";
 import type { Element, Root } from "hast";
 
@@ -191,6 +195,7 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
 
 export function DocContentClient({ content, directory, currentPath, links, title }: DocContentClientProps) {
   const articleRef = useRef<HTMLDivElement>(null);
+  const componentDocs = links.moduleRoot === "/zh/nsh__maomiui";
 
   // 预处理 content
   let processedContent = content;
@@ -236,7 +241,8 @@ export function DocContentClient({ content, directory, currentPath, links, title
     (match, prefix, src, quote) => `${prefix}${resolveAssetSrc(src, docBaseDir)}${quote}`
   );
 
-  const docRouteBasePath = `/${currentPath.split("/")[1]}/${directory}`;
+  const locale = currentPath.split("/")[1];
+  const docRouteBasePath = directory.startsWith(`${locale}/`) ? `/${directory}` : `/${locale}/${directory}`;
 
   useEffect(() => {
     const root = articleRef.current;
@@ -251,14 +257,47 @@ export function DocContentClient({ content, directory, currentPath, links, title
   const markdownComponents = {
     // div 拦截：把 remark-code-tabs 产出的 <div class="codetabs"> 交给 CodeTabs 渲染
     div({ className, children, ...props }: ComponentPropsWithoutRef<"div">) {
+      if (componentDocs && className === "nsh-icon-library") return <ComponentIcons />;
+      if (componentDocs && className === "nsh-import") {
+        return (
+          <div className="nsh-import">
+            <span>使用</span>
+            {children}
+            <span>文档</span>
+            <span>资源</span>
+            <div>
+              <a href="https://github.com/whuanle/nsh_maomiui" target="_blank" rel="noopener noreferrer">
+                <Github size={14} />源码仓库
+              </a>
+              <a href="https://github.com/whuanle/nsh_maomiui/issues" target="_blank" rel="noopener noreferrer">
+                <MessageSquare size={14} />问题反馈
+              </a>
+              <CopyMarkdownUrlButton markdownContent={content} />
+            </div>
+          </div>
+        );
+      }
+      if (componentDocs && className === "nsh-example" &&
+          props.id && /^[A-Za-z][A-Za-z0-9]*$/.test(props.id)) {
+        return <ComponentExample key={props.id} name={props.id}>{children}</ComponentExample>;
+      }
       if (typeof className === "string" && className.includes("codetabs")) {
-        return <CodeTabs>{children}</CodeTabs>;
+        const attrs = props as { "data-preview"?: string; "data-preview-height"?: string };
+        return (
+          <CodeTabs compact={componentDocs} preview={attrs["data-preview"]} previewHeight={attrs["data-preview-height"]}>
+            {children}
+          </CodeTabs>
+        );
       }
       return (
         <div className={className} {...domProps(props)}>
           {children}
         </div>
       );
+    },
+    table({ children, ...props }: ComponentPropsWithoutRef<"table">) {
+      const table = <table {...domProps(props)}>{children}</table>;
+      return componentDocs ? <div className="nsh-table">{table}</div> : table;
     },
     // 自定义 pre 标签（代码块容器）
     pre({ children }: ComponentPropsWithoutRef<"pre">) {

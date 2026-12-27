@@ -328,6 +328,21 @@ body {
   background: var(--bg-secondary);
 }
 
+@media (max-width: 768px) {
+  .docs-prose :is(a, code:not(pre code)) {
+    overflow-wrap: anywhere;
+  }
+
+  .docs-prose table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .docs-prose th {
+    white-space: nowrap;
+  }
+}
+
 /* 图片 */
 .docs-prose img {
   max-width: 100%;

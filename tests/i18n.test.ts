@@ -20,9 +20,11 @@ test("语言树按各自的 map.json 解析模块", async () => {
   const zh = await listModules("zh");
   const en = await listModules("en");
   assert.ok(zh.length > 1, "zh 读取 docs/zh 的全部模块");
-  // 英文导航渐进扩充：zh 发布的每个模块翻译后都会进入 en map.json。
+  // nsh__maomiui 首版仅提供中文交互文档。
   const enIds = en.map((m) => m.id);
+  assert.ok(zh.some((m) => m.id === "nsh__maomiui"));
   for (const m of zh) {
+    if (m.id === "nsh__maomiui") continue;
     assert.ok(enIds.includes(m.id), `en 缺少模块 ${m.id}`);
   }
   assert.equal(en.find((m) => m.id === "maomi_mq")?.title, "Maomi.MQ");

@@ -19,6 +19,18 @@ function render(content: string, title = "章节") {
   }));
 }
 
+test("目录已包含语言时，章节链接只保留一层语言路径", () => {
+  for (const locale of ["zh", "en"]) {
+    const moduleRoot = `/${locale}/book`;
+    const html = renderToStaticMarkup(createElement(DocContentClient, {
+      content: "[OCR](../ocr.md#demo)", title: "章节",
+      directory: `${locale}/book/appendix`, currentPath: `${moduleRoot}/appendix/page`,
+      links: { ...links, moduleRoot, published: [`${moduleRoot}/ocr`] },
+    }));
+    assert.ok(html.includes(`href="${moduleRoot}/ocr#demo"`));
+  }
+});
+
 test("文章链接只折叠模块根 README，保留锚点、查询、原文链接和外链", () => {
   const resolve = (href: string) => resolveDocHref(href, "/zh/book/a", links);
   assert.equal(resolve("README.md"), "/zh/book/a/README");

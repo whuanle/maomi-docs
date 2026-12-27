@@ -20,6 +20,7 @@ function docsRootFor(locale: string) {
 
 export interface DocRef {
   moduleId: string;
+  hideHeader: boolean;
   locale: string;
   displayName: string;
   urlPath: string;
@@ -57,6 +58,7 @@ export interface SidebarNode {
 export interface ModuleMeta {
   id: string;
   title: string;
+  hideHeader?: boolean;
   description?: string;
   icon?: string;
   order: number;
@@ -64,6 +66,7 @@ export interface ModuleMeta {
 
 interface MapJsonItem {
   file?: string;
+  hideHeader?: boolean;
   title: string;
   order: number;
   children?: MapJsonItem[];
@@ -71,6 +74,7 @@ interface MapJsonItem {
 
 interface BuildMapContext {
   moduleId: string;
+  hideHeader: boolean;
   locale: string;
   currentDirPath: string;
   currentSlugSegments: string[];
@@ -100,12 +104,14 @@ export const listModules = cache(async function listModules(locale: Locale | str
       (item: {
         directory: string;
         title: string;
+        hideHeader?: boolean;
         order?: number;
         description?: string;
         icon?: string;
       }) => ({
         id: item.directory,
         title: item.title,
+        hideHeader: item.hideHeader === true,
         description: item.description,
         icon: item.icon,
         order: item.order ?? 0,
@@ -172,6 +178,7 @@ function normalizeMapJsonItem(item: unknown): MapJsonItem | null {
   return {
     file,
     title,
+    hideHeader: typeof record.hideHeader === "boolean" ? record.hideHeader : undefined,
     order,
     children: children?.length ? children : undefined,
   };
@@ -183,18 +190,17 @@ async function readMapFile(file: string) {
   return fs.readFile(resolved, "utf8");
 }
 
-async function readMapJson(mapPath: string): Promise<MapJsonItem[] | null> {
+async function readMapJson(mapPath: string, inheritedHideHeader: boolean) {
   try {
     const content = await readMapFile(mapPath);
     const data = JSON.parse(content);
-
-    if (!Array.isArray(data)) {
-      return null;
-    }
-
-    return data
-      .map((item) => normalizeMapJsonItem(item))
-      .filter((item): item is MapJsonItem => item !== null);
+    // 旧目录直接使用数组。对象格式可为整个目录指定默认值。
+    const items: unknown = Array.isArray(data) ? data : data?.items;
+    if (!Array.isArray(items)) return null;
+    return {
+      hideHeader: typeof data.hideHeader === "boolean" ? data.hideHeader : inheritedHideHeader,
+      items: items.map(normalizeMapJsonItem).filter((item) => item !== null),
+    };
   } catch {
     return null;
   }
@@ -225,8 +231,11 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
     for (const [index, item] of batch.entries()) {
       const name = item.file ?? `__group__${item.order}_${item.title}`;
       const node = { name, displayName: item.title, order: item.order };
+      const hideHeader = item.hideHeader ?? ctx.hideHeader;
       if (item.children) {
-        const children = await buildSidebarNodesFromMap(item.children, { ...ctx, sections: [...ctx.sections, item.title] });
+        const children = await buildSidebarNodesFromMap(item.children, {
+          ...ctx, hideHeader, sections: [...ctx.sections, item.title],
+        });
         if (children.length) nodes.push({ ...node, type: "group", children });
         continue;
       }
@@ -235,10 +244,11 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
       const { filePath, stat } = file;
       if (stat.isDirectory()) {
         if (ctx.ancestors.has(filePath)) continue;
-        const subMap = await readMapJson(path.join(filePath, "map.json"));
+        const subMap = await readMapJson(path.join(filePath, "map.json"), hideHeader);
         if (!subMap) continue;
-        const children = await buildSidebarNodesFromMap(subMap, {
+        const children = await buildSidebarNodesFromMap(subMap.items, {
           ...ctx,
+          hideHeader: subMap.hideHeader,
           currentDirPath: filePath, sections: [...ctx.sections, item.title],
           currentSlugSegments: [...ctx.currentSlugSegments, item.file],
           ancestors: new Set(ctx.ancestors).add(filePath),
@@ -250,6 +260,7 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
         const sourcePath = `/${ctx.locale}/${ctx.moduleId}/${slug}`;
         const urlPath = canonicalPath(`/${ctx.locale}/${ctx.moduleId}/${source}`);
         ctx.docs.push({
+          hideHeader,
           moduleId: ctx.moduleId, locale: ctx.locale, displayName: item.title, urlPath, sourcePath,
           markdownPath: `/docs/${ctx.locale}/${ctx.moduleId}/${source.split("/").map(encodeURIComponent).join("/")}`,
           moduleTitle: ctx.moduleTitle, sections: ctx.sections,
@@ -273,10 +284,11 @@ async function loadDirectory(moduleMeta: ModuleMeta, locale: string) {
   const moduleId = moduleMeta.id;
   if (!MODULE_ID_PATTERN.test(moduleId)) return null;
   const dir = path.join(docsRootFor(locale), moduleId);
-  const items = await readMapJson(path.join(dir, "map.json"));
-  if (!items) return null;
+  const map = await readMapJson(path.join(dir, "map.json"), moduleMeta.hideHeader ?? false);
+  if (!map) return null;
   const docs: DocRef[] = [];
-  const sidebarTree = await buildSidebarNodesFromMap(items, {
+  const sidebarTree = await buildSidebarNodesFromMap(map.items, {
+    hideHeader: map.hideHeader,
     moduleId, locale, currentDirPath: dir, currentSlugSegments: [], docs,
     ancestors: new Set([dir]), moduleTitle: moduleMeta.title, sections: [],
   });

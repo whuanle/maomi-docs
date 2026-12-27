@@ -3,10 +3,14 @@
 import {
   Children,
   isValidElement,
+  useEffect,
+  useId,
+  useRef,
   useState,
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { Check, Copy, ExternalLink, Eye, RotateCcw } from "lucide-react";
 
 interface TabPanelData {
   label: string;
@@ -15,6 +19,9 @@ interface TabPanelData {
 
 interface CodeTabsProps {
   children?: ReactNode;
+  compact?: boolean;
+  preview?: string;
+  previewHeight?: string;
 }
 
 /**
@@ -30,9 +37,9 @@ interface CodeTabsProps {
  * 渲染逻辑：
  * - 从每个 codetab-item 提取 data-label 作为 tab 标题，内部 pre 作为面板内容
  * - 默认选中第一个（或带 data-default 的）
- * - 所有面板常驻 DOM，靠 hidden 切换 —— Prism 首屏已高亮全部代码，切换不闪烁
+ * - 所有面板常驻 DOM，Prism 首屏高亮全部代码，切换时复用同一个预览
  */
-export function CodeTabs({ children }: CodeTabsProps) {
+export function CodeTabs({ children, compact, preview, previewHeight }: CodeTabsProps) {
   const panels: TabPanelData[] = [];
   let defaultIndex = 0;
 
@@ -59,53 +66,152 @@ export function CodeTabs({ children }: CodeTabsProps) {
     panels.push({ label, content: props.children });
   });
 
-  const [activeIndex, setActiveIndex] = useState<number>(
-    defaultIndex < panels.length ? defaultIndex : 0
-  );
+  const id = useId();
+  const activePanel = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(defaultIndex);
+  const [copied, setCopied] = useState<number | null>(null);
+  const current = activeIndex < panels.length ? activeIndex : defaultIndex;
+  const demo = compact && preview && /^[A-Za-z][A-Za-z0-9]*$/.test(preview) ? preview : null;
+
+  useEffect(() => {
+    if (copied === null) return;
+    const timeout = setTimeout(() => setCopied(null), 1800);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  function select(index: number) {
+    setActiveIndex(index);
+    setCopied(null);
+  }
+
+  async function copyCode() {
+    const code = activePanel.current?.querySelector("code");
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code.textContent ?? "");
+      setCopied(current);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      setCopied(-1);
+    }
+  }
 
   if (panels.length === 0) {
     return <div className="my-4">{children}</div>;
   }
 
-  return (
-    <div className="my-4">
-      {/* Tab 头：横向滚动，防止 tab 过多换行 */}
-      <div
-        role="tablist"
-        className="flex gap-1 overflow-x-auto border-b border-[var(--border-default)]"
-      >
-        {panels.map((panel, index) => {
-          const isActive = index === activeIndex;
-          return (
-            <button
-              key={`${panel.label}-${index}`}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveIndex(index)}
-              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? "border-[var(--accent-600)] text-[var(--accent-600)]"
-                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {panel.label}
-            </button>
-          );
-        })}
+  const source = (
+    <>
+      <div className={compact ? "nsh-code-header" : undefined}>
+        <div
+          role="tablist"
+          aria-label={compact ? "示例源码" : "Code"}
+          className={compact ? "nsh-code-languages" : "flex gap-1 overflow-x-auto border-b border-[var(--border-default)]"}
+          onKeyDown={event => {
+            let next = current;
+            switch (event.key) {
+              case "ArrowLeft": next = (current + panels.length - 1) % panels.length; break;
+              case "ArrowRight": next = (current + 1) % panels.length; break;
+              case "Home": next = 0; break;
+              case "End": next = panels.length - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            select(next);
+            event.currentTarget.querySelectorAll("button")[next].focus();
+          }}
+        >
+          {panels.map((panel, index) => {
+            const isActive = index === current;
+            return (
+              <button
+                key={`${panel.label}-${index}`}
+                type="button"
+                role="tab"
+                id={`${id}-tab-${index}`}
+                aria-selected={isActive}
+                aria-controls={`${id}-panel-${index}`}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => select(index)}
+                className={compact ? undefined : `-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "border-[var(--accent-600)] text-[var(--accent-600)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {panel.label}
+              </button>
+            );
+          })}
+        </div>
+        {compact && (
+          <button
+            type="button"
+            className="nsh-code-copy"
+            onClick={copyCode}
+            title={`复制 ${panels[current].label} 代码`}
+            aria-label={`复制 ${panels[current].label} 代码`}
+          >
+            {copied === current ? <Check size={15} /> : <Copy size={15} />}
+            <span role="status">{copied === -1 ? "请手动复制" : copied === current ? "已复制" : ""}</span>
+          </button>
+        )}
       </div>
 
-      {/* 内容面板区：常驻 DOM，靠 hidden 切换 */}
+      {/* 带预览的面板共用同一网格单元，保留隐藏面板的尺寸。 */}
       {panels.map((panel, index) => (
         <div
           key={`${panel.label}-${index}`}
           role="tabpanel"
-          hidden={index !== activeIndex}
-          className="mt-0"
+          ref={index === current ? activePanel : null}
+          id={`${id}-panel-${index}`}
+          aria-labelledby={`${id}-tab-${index}`}
+          hidden={!demo && index !== current}
+          inert={!!demo && index !== current}
+          className={compact ? "nsh-code-panel" : "mt-0"}
         >
           {panel.content}
         </div>
       ))}
+    </>
+  );
+
+  return (
+    <div className={compact ? "nsh-code-tabs" : "my-4"}>
+      {demo ? (
+        <div className="nsh-code-split">
+          <div className="nsh-code-source">{source}</div>
+          <CodePreview demo={demo} height={previewHeight} />
+        </div>
+      ) : source}
     </div>
+  );
+}
+
+function CodePreview({ demo, height }: { demo: string; height?: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const url = `/nsh__maomiui/${demo}.html`;
+  return (
+    <section className="nsh-preview-pane" aria-label="实时预览">
+      <div className="nsh-preview-toolbar">
+        <Eye size={16} aria-hidden />
+        <span>实时预览</span>
+        <button type="button" aria-label="重置预览" title="重置预览"
+          onClick={() => { if (frame.current) frame.current.src = url; }}>
+          <RotateCcw size={15} />
+        </button>
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="独立打开预览" title="独立打开预览">
+          <ExternalLink size={15} />
+        </a>
+      </div>
+      <div className="nsh-preview-stage">
+        <iframe ref={frame} className="nsh-code-preview" loading="lazy" title={`${demo} 交互示例`} src={url}
+          style={height && /^[1-9]\d{1,2}$/.test(height) ? { height: Number(height), width: "100%" } : undefined} />
+      </div>
+    </section>
   );
 }

@@ -5,6 +5,7 @@ import { requestOrigin } from "@/lib/api-guide";
 import { getSiteInfo, isSupportedLocale } from "@/lib/site-config";
 import { notFound } from "next/navigation";
 import { ApiGuide } from "./api-guide";
+import { SitePage } from "@/components/site-page";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -28,9 +29,11 @@ export default async function ApiPage({ params }: { params: Promise<{ locale: st
   const { locale } = await params;
   if (!(await isSupportedLocale(locale))) notFound();
   return (
-    <ApiGuide
-      initialOrigin={requestOrigin(await headers())}
-      needsToken={Boolean(process.env.MCP_AUTH_TOKEN)}
-    />
+    <SitePage locale={locale}>
+      <ApiGuide
+        initialOrigin={requestOrigin(await headers())}
+        needsToken={Boolean(process.env.MCP_AUTH_TOKEN)}
+      />
+    </SitePage>
   );
 }

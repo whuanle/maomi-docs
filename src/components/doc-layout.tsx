@@ -4,6 +4,12 @@ import Link from "next/link";
 import { DocContent } from "./doc-content";
 import { DocToc } from "./doc-toc";
 import { Sidebar } from "./sidebar";
+import { ComponentCatalog } from "./component-catalog";
+import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
+import nav from "./component-navigation.module.css";
+import styles from "./component-example.module.css";
+import "./doc-tabs.css";
+import "./component-icons.css";
 import type { ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
 import type { DocLinks } from "@/lib/doc-links";
@@ -43,15 +49,18 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
   const moduleTitle = doc.moduleTitle;
   const updatedAt = doc.frontmatter.updatedAt;
   const articleContainerId = "doc-article-content";
+  const catalog = doc.moduleId === "nsh__maomiui";
+  const overview = catalog && currentPath === moduleRootPath + "/overview";
+  const component = catalog && sidebarItems.some(group => group.children?.some(item => item.urlPath === currentPath));
   const ui = useUi();
   return (
-    <div className="flex w-full">
+    <div className={catalog ? nav.layout : "flex w-full"}>
       <Sidebar items={sidebarItems} currentPath={currentPath} />
 
       <main className="flex-1 min-w-0">
-        <div className="max-w-[1100px] mx-auto px-6 sm:px-8 lg:px-12 py-8 lg:py-10">
+        <div className={catalog ? nav.content : "max-w-[1100px] mx-auto px-6 sm:px-8 lg:px-12 py-8 lg:py-10"}>
           {/* Breadcrumb */}
-          <nav className="flex items-center gap-2 text-sm text-[var(--text-tertiary)] mb-5">
+          {!catalog && <nav className="flex items-center gap-2 text-sm text-[var(--text-tertiary)] mb-5">
             <Link href={moduleRootPath} className="hover:text-[var(--accent-600)]">
               {moduleTitle}
             </Link>
@@ -59,13 +68,18 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5l7 7-7 7" />
             </svg>
             <span className="text-[var(--text-primary)]">{title}</span>
-          </nav>
+          </nav>}
 
           {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">{ui.updatedOn} {updatedAt}</div>}
-          <article id={articleContainerId}>
+          <article id={articleContainerId} className={catalog ? styles.reference : undefined}>
             <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
               links={doc.links} title={title} />
           </article>
+          {overview && <ComponentCatalog items={sidebarItems} />}
+          {catalog && <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+            {articleStats}
+            {!component && <CopyMarkdownUrlButton markdownContent={doc.contentRaw} />}
+          </div>}
 
           {/* Prev/Next Navigation */}
           <div className="mt-16 pt-8 border-t border-[var(--border-default)]">
@@ -113,9 +127,11 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
       </main>
 
       <DocToc
+        key={currentPath}
+        catalog={catalog}
         containerId={articleContainerId}
-        markdownContent={doc.contentRaw}
-        articleStats={articleStats}
+        markdownContent={catalog ? undefined : doc.contentRaw}
+        articleStats={catalog ? undefined : articleStats}
       />
     </div>
   );

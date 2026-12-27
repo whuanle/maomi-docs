@@ -27,7 +27,7 @@ interface SearchRuntime {
 }
 const store = globalThis as typeof globalThis & { __maomiSearch?: SearchRuntime };
 const runtime: SearchRuntime = (store.__maomiSearch ??= { expiresAt: 0, active: 0 });
-const INDEX_VERSION = "4";
+const INDEX_VERSION = "5";
 const VERIFY_MS = 24 * 60 * 60 * 1000;
 
 export function closeSearchIndex(): Promise<void> {
@@ -330,6 +330,8 @@ function normalizeSearchText(raw: string) {
       .replace(heading, "")
       .replace(/^>\s+/, "")
       .replace(/!?\[([^\]]*)\]\([^)]+\)/g, "$1")
+      // 交互文档只索引操作文字，避免把演示地址和 iframe 样式带入摘要。
+      .replace(/<(?:iframe|a|div)\s[^>]*>|<\/(?:iframe|a|div)>/gi, "")
       .replace(/`+|\*\*|<br\s*\/?>/gi, "");
     if (heading.test(text)) headings.push(cleaned.toLowerCase());
     lines.push(cleaned);

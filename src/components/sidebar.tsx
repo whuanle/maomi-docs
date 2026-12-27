@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SidebarNode } from "@/lib/docs";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Menu, Search, X } from "lucide-react";
+import styles from "./component-navigation.module.css";
 import { useUi } from "@/lib/i18n-context";
 
 interface SidebarProps {
@@ -73,6 +74,7 @@ function collectExpandedState(
 }
 
 function SidebarItem({ 
+  catalog,
   item, 
   currentPath, 
   level = 0,
@@ -80,7 +82,8 @@ function SidebarItem({
   expandedState,
   onToggle,
 }: { 
-  item: SidebarNode; 
+  catalog: boolean;
+  item: SidebarNode;
   currentPath: string; 
   level?: number;
   parentKey: string;
@@ -90,13 +93,17 @@ function SidebarItem({
   const isActive = item.urlPath === currentPath;
   const itemKey = buildSidebarItemKey(item, parentKey);
   const hasActiveChild = item.children?.some((child) => hasActivePath(child, currentPath));
-  const isExpanded = expandedState[itemKey] ?? hasActiveChild ?? level < 1;
+  const isExpanded = catalog || (expandedState[itemKey] ?? hasActiveChild ?? level < 1);
   const indentClass = getSidebarIndentClass(level);
 
   if (item.type === "group" && item.children) {
     return (
       <li className="mt-1">
-        <button
+        {catalog ? (
+          <div className={styles.group}>
+            {item.displayName}
+          </div>
+        ) : <button
           onClick={() => onToggle(itemKey)}
           className={`w-full flex items-center justify-between ${indentClass} pr-3 py-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-md transition-colors`}
         >
@@ -104,7 +111,7 @@ function SidebarItem({
           <ChevronRight 
             className={`w-4 h-4 text-[var(--text-muted)] transition-transform ${isExpanded ? "rotate-90" : ""}`} 
           />
-        </button>
+        </button>}
         {isExpanded && (
           <ul className="mt-0.5">
             {item.children.map((child, idx) => (
@@ -112,7 +119,8 @@ function SidebarItem({
                 key={idx} 
                 item={child} 
                 currentPath={currentPath} 
-                level={level + 1}
+                level={catalog ? level : level + 1}
+                catalog={catalog}
                 parentKey={itemKey}
                 expandedState={expandedState}
                 onToggle={onToggle}
@@ -125,18 +133,22 @@ function SidebarItem({
   }
 
   if (item.type === "doc" && item.urlPath) {
+    const [name, label] = item.displayName.split(" ");
+    const activeStyle = isActive ? "bg-[var(--accent-50)]" : "hover:bg-[var(--bg-hover)]";
     return (
       <li className="mt-0.5">
         <Link
           href={item.urlPath}
-          className={`block ${indentClass} pr-3 py-1.5 text-sm transition-colors ${
+          prefetch={catalog ? false : undefined}
+          className={`block ${indentClass} pr-3 py-1.5 text-sm transition-colors ${catalog ? "rounded-md " + activeStyle : ""} ${
             isActive
               ? "text-[var(--accent-700)] font-medium"
               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           }`}
           aria-current={isActive ? "page" : undefined}
         >
-          {item.displayName}
+          {catalog && level > 0 && label ? <><span className={isActive ? "" : "text-[var(--text-primary)]"}>{name}</span>
+            <span className="ml-2 text-xs">{label}</span></> : item.displayName}
         </Link>
       </li>
     );
@@ -145,28 +157,33 @@ function SidebarItem({
   return null;
 }
 
-function filterNodes(nodes: SidebarNode[], keyword: string): SidebarNode[] {
+function filterNodes(nodes: SidebarNode[], keyword: string, catalog: boolean): SidebarNode[] {
   const normalizedKeyword = keyword.trim().toLowerCase();
   if (!normalizedKeyword) return nodes;
 
-  return nodes.filter((node) => {
-    const selfMatched = node.displayName.toLowerCase().includes(normalizedKeyword);
-    const childrenMatched = node.children?.some(child => 
-      child.displayName.toLowerCase().includes(normalizedKeyword)
-    );
-    return selfMatched || childrenMatched;
+  const matches = (node: SidebarNode) => node.displayName.toLowerCase().includes(normalizedKeyword);
+  if (!catalog) return nodes.filter(node => matches(node) || node.children?.some(matches));
+
+  return nodes.flatMap((node) => {
+    if (matches(node)) return [node];
+    const children = node.children?.filter(matches);
+    return children?.length ? [{ ...node, children }] : [];
   });
 }
 
 export function Sidebar({ items, currentPath }: SidebarProps) {
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
   const [expandedState, setExpandedState] = useState<ExpandedState>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const filteredItems = useMemo(() => filterNodes(items, query), [items, query]);
   const ui = useUi();
 
   const pathSegments = currentPath.split("/").filter(Boolean);
   const moduleRootPath = pathSegments.length >= 2 ? `/${pathSegments[0]}/${pathSegments[1]}` : undefined;
+  const catalog = pathSegments[1] === "nsh__maomiui";
+  const filteredItems = useMemo(() => filterNodes(
+    catalog ? items.filter(item => item.urlPath !== moduleRootPath) : items, query, catalog
+  ), [items, query, catalog, moduleRootPath]);
   const scrollStorageKey = `sidebar-scroll:${moduleRootPath ?? "default"}`;
   const expandedStorageKey = `sidebar-expanded:${moduleRootPath ?? "default"}`;
   const defaultExpandedState = useMemo(
@@ -223,6 +240,18 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
     }
 
     const restoreScrollTop = () => {
+      if (catalog) {
+        const active = scrollContainer.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active) {
+          const bounds = scrollContainer.getBoundingClientRect();
+          const visibleHeight = Math.min(bounds.bottom, window.innerHeight) - bounds.top;
+          const top = active.getBoundingClientRect().top - bounds.top;
+          if (visibleHeight > 0 && (top < 54 || top > visibleHeight - 64)) {
+            scrollContainer.scrollTop += top - visibleHeight / 3;
+          }
+        }
+        return;
+      }
       const savedScrollTop = window.sessionStorage.getItem(scrollStorageKey);
       if (!savedScrollTop) {
         return;
@@ -250,16 +279,25 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
       window.sessionStorage.setItem(scrollStorageKey, String(scrollContainer.scrollTop));
       scrollContainer.removeEventListener("scroll", handleScroll);
     };
-  }, [scrollStorageKey]);
+  }, [scrollStorageKey, catalog, currentPath, open]);
 
   return (
-    <aside className="hidden lg:block w-[300px] shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-secondary)]">
+    <aside className={catalog ? styles.sidebar : "hidden lg:block shrink-0 border-r border-[var(--border-default)] w-[300px] bg-[var(--bg-secondary)]"}
+      onKeyDown={event => { if (catalog && event.key === "Escape") setOpen(false); }}>
+      {catalog && (
+        <button className={styles.toggle} type="button" aria-expanded={open}
+          aria-controls="component-nav" onClick={() => setOpen(!open)}>
+          {open ? <X size={16} /> : <Menu size={16} />} 组件目录
+        </button>
+      )}
       <div
         ref={scrollContainerRef}
-        className="sticky top-[var(--site-header-height)] h-[calc(100vh-var(--site-header-height))] overflow-y-auto py-6"
+        id={catalog ? "component-nav" : undefined}
+        data-open={catalog ? open : undefined}
+        className={catalog ? styles.scroll : "sticky top-[var(--site-header-height)] h-[calc(100vh-var(--site-header-height))] overflow-y-auto py-6"}
       >
-        <div className="px-5">
-          {moduleRootPath && (
+        <div className={catalog ? "px-2" : "px-5"}>
+          {moduleRootPath && !catalog && (
             <Link
               href={moduleRootPath}
               className="flex items-center gap-2 px-3 py-2 mb-4 text-sm text-[var(--accent-600)] hover:bg-[var(--bg-hover)] rounded-md transition-colors"
@@ -271,18 +309,25 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
             </Link>
           )}
 
-          <div className="relative mb-4">
+          <div className={catalog ? styles.filter : "relative mb-4"}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
             <input
               type="text"
+              aria-label={catalog ? "筛选目录" : ui.searchPlaceholder}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={ui.searchPlaceholder}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (catalog && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+              }}
+              placeholder={catalog ? "筛选目录" : ui.searchPlaceholder}
               className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-600)] focus:ring-1 focus:ring-[var(--accent-600)] transition-all"
             />
           </div>
 
-          <nav>
+          <nav onClick={event => {
+            if (catalog && (event.target as Element).closest("a")) setOpen(false);
+          }}>
+            {catalog && !filteredItems.length && <p className="px-4 py-3 text-sm">没有匹配的文档</p>}
             <ul className="space-y-0.5">
               {filteredItems.map((item, idx) => (
                 <SidebarItem 
@@ -290,6 +335,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
                   item={item} 
                   currentPath={currentPath} 
                   parentKey="root"
+                  catalog={catalog}
                   expandedState={expandedState}
                   onToggle={handleToggleGroup}
                 />

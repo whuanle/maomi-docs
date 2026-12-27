@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
 import type { ReactNode } from "react";
 import { useUi } from "@/lib/i18n-context";
+import styles from "./component-navigation.module.css";
 
 interface TocItem {
   id: string;
@@ -12,6 +13,7 @@ interface TocItem {
 }
 
 interface DocTocProps {
+  catalog?: boolean;
   containerId: string;
   markdownContent?: string;
   articleStats?: ReactNode;
@@ -19,9 +21,9 @@ interface DocTocProps {
 
 const DEFAULT_HEADER_OFFSET = 65;
 
-function getHeaderOffset() {
+function getHeaderOffset(element: Element) {
   const rawValue = window
-    .getComputedStyle(document.documentElement)
+    .getComputedStyle(element)
     .getPropertyValue("--site-header-height")
     .trim();
   const parsedValue = Number.parseFloat(rawValue);
@@ -29,7 +31,7 @@ function getHeaderOffset() {
   return Number.isFinite(parsedValue) ? parsedValue : DEFAULT_HEADER_OFFSET;
 }
 
-export function DocToc({ containerId, markdownContent, articleStats }: DocTocProps) {
+export function DocToc({ containerId, markdownContent, articleStats, catalog }: DocTocProps) {
   const [items, setItems] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const ui = useUi();
@@ -37,6 +39,7 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
   useEffect(() => {
     let animationFrameId = 0;
     let observer: IntersectionObserver | null = null;
+    let stopTracking: (() => void) | undefined;
 
     animationFrameId = window.requestAnimationFrame(() => {
       const root = document.getElementById(containerId);
@@ -46,7 +49,7 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
       }
 
       const headings = Array.from(
-        root.querySelectorAll<HTMLHeadingElement>("h1, h2, h3, h4, h5, h6")
+        root.querySelectorAll<HTMLHeadingElement>(catalog ? "h2, h3, h4" : "h1, h2, h3, h4, h5, h6")
       );
       const tocItems: TocItem[] = headings.map((heading, index) => {
         const text = heading.textContent?.trim() ?? "";
@@ -64,7 +67,40 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
 
       setItems(tocItems);
 
-      const headerOffset = getHeaderOffset();
+      const headerOffset = getHeaderOffset(root);
+
+      if (catalog) {
+        const targets = headings.map(heading => heading.closest(".nsh-example") ?? heading);
+        const track = () => {
+          const hash = window.location.hash.slice(1);
+          let active = "";
+          let lastTop = -Infinity;
+          for (const [index, target] of targets.entries()) {
+            const top = target.getBoundingClientRect().top;
+            if (top > headerOffset + 32) continue;
+            const id = headings[index].id;
+            if (top > lastTop || (top === lastTop && encodeURIComponent(id) === hash)) {
+              lastTop = top;
+              active = id;
+            }
+          }
+          setActiveId(active);
+        };
+        const locateExample = () => {
+          const hash = window.location.hash.slice(1);
+          const heading = headings.find(item => encodeURIComponent(item.id) === hash);
+          heading?.closest(".nsh-example")?.scrollIntoView({ block: "start", behavior: "instant" });
+          track();
+        };
+        locateExample();
+        window.addEventListener("scroll", track, { passive: true });
+        window.addEventListener("hashchange", locateExample);
+        stopTracking = () => {
+          window.removeEventListener("scroll", track);
+          window.removeEventListener("hashchange", locateExample);
+        };
+        return;
+      }
 
       observer = new IntersectionObserver(
         (entries) => {
@@ -83,16 +119,17 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
     return () => {
       window.cancelAnimationFrame(animationFrameId);
       observer?.disconnect();
+      stopTracking?.();
     };
-  }, [containerId]);
+  }, [containerId, catalog]);
 
   const hasTocItems = items.length > 0;
 
-  if (!hasTocItems && !markdownContent && !articleStats) return null;
+  if (!hasTocItems && !markdownContent && !articleStats && !catalog) return null;
 
   return (
-    <aside className="hidden xl:block w-[300px] shrink-0">
-      <div className="sticky top-[calc(var(--site-header-height)+16px)] py-4">
+    <aside className={catalog ? styles.toc : "hidden xl:block w-[300px] shrink-0"}>
+      <div className={catalog ? styles.anchors : "sticky top-[calc(var(--site-header-height)+16px)] max-h-[calc(100dvh-var(--site-header-height)-16px)] overflow-y-auto py-4"}>
         {markdownContent ? (
           <div className="mb-5 px-3">
             <CopyMarkdownUrlButton markdownContent={markdownContent} />
@@ -103,21 +140,28 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
 
         {hasTocItems ? (
           <>
-            <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-3 px-3">
+            {!catalog && <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-3 px-3">
               {ui.tocTitle}
-            </h3>
-            <ul className="space-y-1">
+            </h3>}
+            <ul className={catalog ? undefined : "space-y-1"}>
               {items.map((item) => (
                 <li key={item.id}>
                   <a
                     href={`#${item.id}`}
+                    title={item.text}
+                    aria-current={activeId === item.id ? "location" : undefined}
                     onClick={(e) => {
                       e.preventDefault();
                       const el = document.getElementById(item.id);
                       if (el) {
-                        const headerOffset = getHeaderOffset();
+                        if (catalog) {
+                          history.replaceState(history.state, "", "#" + encodeURIComponent(item.id));
+                          setActiveId(item.id);
+                        }
+                        const headerOffset = getHeaderOffset(el);
+                        const target = el.closest(".nsh-example") ?? el;
                         window.scrollTo({
-                          top: el.offsetTop - headerOffset,
+                          top: window.scrollY + target.getBoundingClientRect().top - headerOffset - 12,
                           behavior: "smooth",
                         });
                       }
@@ -127,7 +171,7 @@ export function DocToc({ containerId, markdownContent, articleStats }: DocTocPro
                         ? "text-[var(--accent-600)] font-medium"
                         : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
-                    style={{ paddingLeft: `${12 + (item.level - 1) * 12}px` }}
+                    style={{ paddingLeft: `${catalog ? 14 + (item.level - 2) * 14 : 12 + (item.level - 1) * 12}px` }}
                   >
                     {item.text}
                   </a>
