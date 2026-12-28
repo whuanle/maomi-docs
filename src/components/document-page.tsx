@@ -8,7 +8,7 @@ import { ComponentHome } from "./component-home";
 import { DocContent } from "./doc-content";
 import { ServerArticleStats } from "./server-article-stats";
 import { StructuredData, buildArticleSchema } from "./structured-data";
-import { documentDirectory, getNeighbors, loadDocPage, normalizeSlugForLookup } from "@/lib/docs";
+import { documentDirectory, getDocNavigation, loadDocPage, normalizeSlugForLookup } from "@/lib/docs";
 import { getSiteInfo, isSupportedLocale } from "@/lib/site-config";
 import { getSiteUrl } from "@/lib/site-url";
 import { ogLocale, type Locale } from "@/lib/i18n";
@@ -126,9 +126,9 @@ export default async function DocumentPage({ params, searchParams }: Props) {
       </main>
     </div>
   );
-  const { prev, next } = await getNeighbors(doc);
+  const { items, prev, next } = await getDocNavigation(doc);
   return renderPage(
-    <DocLayout currentPath={doc.urlPath} sidebarItems={sidebarTree}
+    <DocLayout currentPath={doc.urlPath} sidebarItems={items}
       doc={{ locale, moduleId, title: doc.title, moduleTitle: doc.moduleTitle,
         frontmatter: doc.frontmatter, contentRaw: doc.contentRaw, directory, links }}
       prev={prev} next={next}

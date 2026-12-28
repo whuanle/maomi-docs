@@ -204,6 +204,49 @@ test("清除 iframe 的原始回退文本，保留可用的播放器属性", asy
   });
 });
 
+test("llm.txt 按模块列出已发布的 Markdown，缓存和其他项目独立", async () => {
+  const { GET } = await import("../src/app/[locale]/[moduleId]/llm.txt/route");
+  const { GET: siteIndex } = await import("../src/app/llm.txt/route");
+  const manifest = join(dir, "../map.json");
+  const original = await fs.readFile(manifest);
+  const ui = join(dir, "../nsh__maomiui");
+  await fs.mkdir(ui);
+  await fs.writeFile(join(ui, "map.json"), JSON.stringify([
+    { title: "通用", children: [{ file: "Button.md", title: "Button 按钮" }] },
+  ]));
+  const button = join(ui, "Button.md");
+  await fs.writeFile(button, "# Button 按钮\n\n提交订单。\n\n[在独立窗口中运行](./quick-start.md)");
+  await fs.writeFile(join(ui, "draft.md"), "未发布草稿");
+  const request = (moduleId: string, etag = "", locale = "zh") => GET(
+    new NextRequest(`http://localhost/${locale}/${moduleId}/llm.txt`, { headers: { "If-None-Match": etag } }),
+    { params: Promise.resolve({ locale, moduleId }) },
+  );
+  try {
+    await fs.writeFile(manifest, JSON.stringify([
+      { directory: "book", title: "Guide" }, { directory: "nsh__maomiui", title: "Maomi UI" },
+    ]));
+    const first = await request("nsh__maomiui");
+    const tag = first.headers.get("etag")!;
+    assert.ok(tag);
+    assert.match(first.headers.get("content-type")!, /^text\/plain/);
+    const index = await first.text();
+    assert.match(index, /^# Maomi UI\n\n## 通用\n\n- \[Button 按钮\]\(.*\/docs\/zh\/nsh__maomiui\/Button\.md\): 提交订单。\n$/);
+    const site = await siteIndex(new NextRequest("http://localhost/llm.txt"));
+    assert.match(await site.text(), /## Guide/);
+    assert.notEqual(site.headers.get("etag"), tag);
+    await fs.writeFile(manifest, '[{"directory":"nsh__maomiui","title":"Maomi UI"}]');
+    assert.equal((await request("nsh__maomiui", tag)).status, 304);
+    assert.equal((await request("book", "*")).status, 404);
+    assert.equal((await request("nsh__maomiui", "", "xx")).status, 404);
+    await fs.writeFile(button, "# Button 按钮\n\n添加操作。");
+    const changed = await request("nsh__maomiui", tag);
+    assert.equal(changed.status, 200);
+    assert.match(await changed.text(), /添加操作/);
+  } finally {
+    await fs.writeFile(manifest, original);
+  }
+});
+
 test("模块根与章节 README 分离，AI 目录、原文、缓存随发布内容更新", async () => {
   const { listCatalog, readDoc } = await import("../src/lib/docs-api");
   const { GET } = await import("../src/app/llms.txt/route");

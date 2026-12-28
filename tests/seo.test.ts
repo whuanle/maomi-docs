@@ -38,6 +38,10 @@ test("文章链接只折叠模块根 README，保留锚点、查询、原文链�
   assert.equal(resolveDocHref("....%5Cbook%5Ca%5Cpage.md#ok", "/zh/book/a", links), "/zh/book/a/page#ok");
   assert.equal(resolve("../old.md"), "/zh/book/a/page");
   assert.equal(resolve("missing.md"), null);
+  assert.equal(resolve("/zh/book/llm.txt"), "/zh/book/llm.txt");
+  assert.equal(resolve("/zh/book/a/llm.txt"), null);
+  assert.match(render('<a href="/zh/book/llm.txt" target="_blank">llm.txt</a>'),
+    /<a href="\/zh\/book\/llm\.txt" target="_blank" rel="noopener noreferrer">llm\.txt<\/a>/);
   assert.equal(resolve("https://example.org/zh/book/README"), "/zh/book");
   for (const href of ["#foo", "https://external.org/file.md", "/docs/book/a/page.md", "logo.png"]) {
     assert.equal(resolve(href), href);

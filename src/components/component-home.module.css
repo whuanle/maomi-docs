@@ -224,14 +224,17 @@
 }
 .metrics div:first-child dd { font-size: 5.1cqw; }
 .metrics dd span { font-size: .52em; letter-spacing: normal; font-weight: 400; }
-.heading { align-items: baseline; scroll-margin-top: calc(var(--site-header-height) + 28px); }
-.heading nav {
+.heading { margin-bottom: 26px; scroll-margin-top: calc(var(--site-header-height) + 28px); }
+.guides {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 22px;
-  color: var(--home-muted);
+  justify-content: space-between;
+  gap: 14px 22px;
+  font-size: clamp(17px, 1.65cqw, 22px);
+  font-weight: 500;
 }
-.heading a:hover, .summary a:hover { color: var(--home-accent); }
+.guides a:hover, .guides a:focus-visible, .heading a:hover, .summary a:hover { color: var(--home-accent); }
 
 @media (max-width: 1050px) {
   .container { width: 90%; }
@@ -255,5 +258,5 @@
   .benchmark { margin-block: 65px; }
   .metrics { grid-template-columns: repeat(2, 1fr); margin-top: 30px; gap: 24px 14px; }
   .metrics div:first-child dd { font-size: clamp(26px, 8cqw, 42px); }
-  .heading nav { gap: 8px 16px; font-size: 14px; }
+  .guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 14px; font-size: 16px; }
 }

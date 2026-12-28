@@ -22,7 +22,7 @@ const categories: Record<string, string> = {
 export function ComponentCatalog({ items, children }: { items: SidebarNode[]; children?: ReactNode }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
-  const sections = items.filter(group => group.children?.length);
+  const sections = items.filter(group => !group.guide && group.children?.length);
   const groups = sections.flatMap(group => {
     const label = group.displayName + " " + (categories[group.displayName] ?? "");
     const entries = group.children!.filter(item =>
@@ -33,6 +33,7 @@ export function ComponentCatalog({ items, children }: { items: SidebarNode[]; ch
   const count = groups.reduce((total, group) => total + group.entries.length, 0);
   return (
     <>
+      {children}
       {children && <nav className={styles.categories} aria-label="组件分类">
         {sections.map(group => (
           <a key={group.name} href={`#group-${group.displayName}`} onClick={() => {
@@ -44,7 +45,6 @@ export function ComponentCatalog({ items, children }: { items: SidebarNode[]; ch
           </a>
         ))}
       </nav>}
-      {children}
       <div className={styles.catalog}>
         <div className={styles.search}>
           <Search size={20} aria-hidden />

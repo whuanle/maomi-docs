@@ -1,18 +1,21 @@
 import { createHash } from "node:crypto";
-import { publishedDirectories } from "./docs";
+import { getModuleContent, publishedDirectories } from "./docs";
 import { getSiteInfo } from "./site-config";
 import { getSiteUrl } from "./site-url";
 import { normalizeLocale } from "./i18n";
 
 // 先验证发布清单和文件版本。命中时无需读取 Markdown，也不用缓存整站正文。
-export async function prepareExport(kind: "index" | "full", request: Request, localeInput?: string) {
+export async function prepareExport(kind: "index" | "full", request: Request, localeInput?: string, moduleId?: string) {
   const locale = normalizeLocale(localeInput);
   const [site, baseUrl] = await Promise.all([getSiteInfo(locale), getSiteUrl()]);
-  const hash = createHash("sha256").update(JSON.stringify([
-    "v2", kind, locale, baseUrl, site.title, site.description, site.siteConfig.headerLinks,
-  ]));
+  const hash = createHash("sha256").update(JSON.stringify(moduleId === undefined
+    ? ["v2", kind, locale, baseUrl, site.title, site.description, site.siteConfig.headerLinks]
+    : ["module-v1", kind, locale, baseUrl, moduleId]));
   const directories = [];
-  for await (const { moduleMeta, docs } of publishedDirectories(locale)) {
+  const source = moduleId === undefined ? publishedDirectories(locale) : [await getModuleContent(moduleId, locale)];
+  for await (const directory of source) {
+    if (!directory) continue;
+    const { moduleMeta, docs } = directory;
     hash.update(JSON.stringify(moduleMeta));
     for (const doc of docs) hash.update(JSON.stringify([
       doc.markdownPath, doc.version, doc.displayName, doc.sections,

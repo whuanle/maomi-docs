@@ -12,14 +12,20 @@ interface ComponentHomeProps {
 }
 
 export function ComponentHome({ items, moduleRoot, children, articleStats }: ComponentHomeProps) {
-  const guides = items.filter(item => item.type === "doc" && item.urlPath !== moduleRoot && item.urlPath !== moduleRoot + "/overview");
+  const guides = items.flatMap(item => {
+    const href = item.children?.[0]?.urlPath;
+    return item.guide && href ? [{ href, title: item.displayName }] : [];
+  });
 
   return (
     <main className={styles.home}>
       <div className={styles.container}>
         <section className={styles.hero}>
           <div className={styles.glow} aria-hidden="true" />
-          <div className={styles.intro}>{children}</div>
+          <div className={styles.intro}>
+            {children}
+            <div className="mt-5 [--text-muted:var(--home-muted)]">{articleStats}</div>
+          </div>
           <div className={styles.arch} aria-hidden="true">
             <div className={styles.rings}>
               {Array.from({ length: 9 }, (_, index) => (
@@ -30,6 +36,12 @@ export function ComponentHome({ items, moduleRoot, children, articleStats }: Com
             <div className={styles.orb} />
           </div>
         </section>
+
+        <nav className={styles.guides} aria-label="开发指南">
+          {guides.map(({ href, title }) => (
+            <Link key={href} href={href}>{title}</Link>
+          ))}
+        </nav>
 
         <ComponentCatalog items={items}>
           <section className={styles.benchmark}>
@@ -50,14 +62,8 @@ export function ComponentHome({ items, moduleRoot, children, articleStats }: Com
 
           <div className={styles.heading} id="components">
             <h2><Link href={moduleRoot + "/overview"}>组件总览</Link></h2>
-            <nav aria-label="开发指南">
-              {guides.map(item => (
-                <Link key={item.name} href={item.urlPath!}>{item.displayName}</Link>
-              ))}
-            </nav>
           </div>
         </ComponentCatalog>
-        <div className="mt-8">{articleStats}</div>
       </div>
     </main>
   );

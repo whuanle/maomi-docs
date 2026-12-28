@@ -51,11 +51,11 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
   const articleContainerId = "doc-article-content";
   const catalog = doc.moduleId === "nsh__maomiui";
   const overview = catalog && currentPath === moduleRootPath + "/overview";
-  const component = catalog && sidebarItems.some(group => group.children?.some(item => item.urlPath === currentPath));
   const ui = useUi();
   return (
     <div className={catalog ? nav.layout : "flex w-full"}>
-      <Sidebar items={sidebarItems} currentPath={currentPath} />
+      <Sidebar key={catalog ? sidebarItems[0]?.guide ?? "overview" : undefined}
+        items={sidebarItems} currentPath={currentPath} />
 
       <main className="flex-1 min-w-0">
         <div className={catalog ? nav.content : "max-w-[1100px] mx-auto px-6 sm:px-8 lg:px-12 py-8 lg:py-10"}>
@@ -73,13 +73,15 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
           {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">{ui.updatedOn} {updatedAt}</div>}
           <article id={articleContainerId} className={catalog ? styles.reference : undefined}>
             <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
-              links={doc.links} title={title} />
+              links={doc.links} title={title}
+              afterTitle={catalog && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 [--text-muted:var(--text-secondary)]">
+                  {articleStats}
+                  <CopyMarkdownUrlButton markdownContent={doc.contentRaw} />
+                </div>
+              )} />
           </article>
           {overview && <ComponentCatalog items={sidebarItems} />}
-          {catalog && <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-            {articleStats}
-            {!component && <CopyMarkdownUrlButton markdownContent={doc.contentRaw} />}
-          </div>}
 
           {/* Prev/Next Navigation */}
           <div className="mt-16 pt-8 border-t border-[var(--border-default)]">

@@ -181,9 +181,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
   const pathSegments = currentPath.split("/").filter(Boolean);
   const moduleRootPath = pathSegments.length >= 2 ? `/${pathSegments[0]}/${pathSegments[1]}` : undefined;
   const catalog = pathSegments[1] === "nsh__maomiui";
-  const filteredItems = useMemo(() => filterNodes(
-    catalog ? items.filter(item => item.urlPath !== moduleRootPath) : items, query, catalog
-  ), [items, query, catalog, moduleRootPath]);
+  const filteredItems = useMemo(() => filterNodes(items, query, catalog), [items, query, catalog]);
   const scrollStorageKey = `sidebar-scroll:${moduleRootPath ?? "default"}`;
   const expandedStorageKey = `sidebar-expanded:${moduleRootPath ?? "default"}`;
   const defaultExpandedState = useMemo(
@@ -287,7 +285,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
       {catalog && (
         <button className={styles.toggle} type="button" aria-expanded={open}
           aria-controls="component-nav" onClick={() => setOpen(!open)}>
-          {open ? <X size={16} /> : <Menu size={16} />} 组件目录
+          {open ? <X size={16} /> : <Menu size={16} />} 文档目录
         </button>
       )}
       <div

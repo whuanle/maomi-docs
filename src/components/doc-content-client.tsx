@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, type ComponentPropsWithoutRef, useEffect, useRef } from "react";
+import { Children, isValidElement, type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -19,7 +19,6 @@ import { MermaidDiagram } from "./mermaid-diagram";
 import { CodeTabs } from "./doc-tabs";
 import { ComponentExample } from "./component-example";
 import { ComponentIcons } from "./component-icons";
-import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
 import { Github, MessageSquare } from "lucide-react";
 import { remarkCodeTabs } from "@/lib/remark-code-tabs";
 import type { Element, Root } from "hast";
@@ -57,6 +56,7 @@ interface DocContentClientProps {
   currentPath: string;
   links: DocLinks;
   title: string;
+  afterTitle?: ReactNode;
 }
 
 interface MarkdownNode {
@@ -193,7 +193,7 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
   return path.posix.normalize(path.posix.join(docBaseDir, relativePath));
 }
 
-export function DocContentClient({ content, directory, currentPath, links, title }: DocContentClientProps) {
+export function DocContentClient({ content, directory, currentPath, links, title, afterTitle }: DocContentClientProps) {
   const articleRef = useRef<HTMLDivElement>(null);
   const componentDocs = links.moduleRoot === "/zh/nsh__maomiui";
 
@@ -255,6 +255,9 @@ export function DocContentClient({ content, directory, currentPath, links, title
   }, [processedContent]);
 
   const markdownComponents = {
+    h1({ children, ...props }: ComponentPropsWithoutRef<"h1">) {
+      return <><h1 {...domProps(props)}>{children}</h1>{afterTitle}</>;
+    },
     // div 拦截：把 remark-code-tabs 产出的 <div class="codetabs"> 交给 CodeTabs 渲染
     div({ className, children, ...props }: ComponentPropsWithoutRef<"div">) {
       if (componentDocs && className === "nsh-icon-library") return <ComponentIcons />;
@@ -272,7 +275,6 @@ export function DocContentClient({ content, directory, currentPath, links, title
               <a href="https://github.com/whuanle/nsh_maomiui/issues" target="_blank" rel="noopener noreferrer">
                 <MessageSquare size={14} />问题反馈
               </a>
-              <CopyMarkdownUrlButton markdownContent={content} />
             </div>
           </div>
         );
@@ -386,6 +388,10 @@ export function DocContentClient({ content, directory, currentPath, links, title
         );
       }
 
+      // 纯文本索引直接交给浏览器，避免 Next.js 预取或当成页面跳转。
+      if (resolvedHref && /\/llm\.txt(?:[?#]|$)/.test(resolvedHref)) {
+        return <a href={resolvedHref} {...domProps(props)}>{children}</a>;
+      }
       if (resolvedHref && resolvedHref.startsWith("/")) {
         return (
           <Link href={resolvedHref} {...domProps(props)}>

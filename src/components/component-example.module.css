@@ -55,7 +55,7 @@
   align-items: center;
   gap: 4px 18px;
 }
-.reference :global(.nsh-import) :is(a, button) {
+.reference :global(.nsh-import) a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -67,7 +67,7 @@
   font-weight: 400;
   cursor: pointer;
 }
-.reference :global(.nsh-import) :is(a, button):hover { color: var(--accent-600); text-decoration: none; }
+.reference :global(.nsh-import) a:hover { color: var(--accent-600); text-decoration: none; }
 
 .reference :global(.nsh-table) {
   margin-block: 16px 24px;

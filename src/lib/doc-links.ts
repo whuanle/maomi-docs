@@ -24,6 +24,7 @@ export function resolveDocHref(href: string, directory: string, links: DocLinks)
   const normalized = file.replace(/^((?:\.\.){2,})(?:\\|%5c)/i, (_, dots: string) =>
     "../".repeat(dots.length / 2)).replace(/\\|%5c/gi, "/");
   const resolved = relative ? path.posix.join(directory, normalized) : normalized;
+  if (resolved === links.moduleRoot + "/llm.txt") return resolved + suffix;
   if (!resolved.startsWith("/" + directory.split("/")[1] + "/")) return original;
   let page: string;
   try {

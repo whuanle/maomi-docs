@@ -22,9 +22,22 @@ before(async () => {
     { directory: "book", title: "Book", hideHeader: true },
     { directory: "guide", title: "Guide" },
     { directory: "legacy", title: "Legacy", hideHeader: "true" },
+    { directory: "nsh__maomiui", title: "Maomi UI" },
   ]);
   await writeMap("en", [{ directory: "book", title: "Book" }]);
   const intro = { file: "README.md", title: "Introduction" };
+  const page = (name: string) => ({ file: name + ".md", title: name });
+  await writeMap("zh/nsh__maomiui", [
+    intro,
+    { title: "开始使用", guide: "quick-start", children: [page("quick-start")] },
+    { title: "应用框架", guide: "architecture", children: [page("architecture"), page("runtime")] },
+    { title: "窗口与系统", guide: "desktop", children: [page("desktop")] },
+    { title: "界面与主题", guide: "quick-start", children: [page("theme")] },
+    { title: "测试与诊断", guide: "architecture", children: [page("testing")] },
+    page("overview"),
+    { title: "通用", children: [page("Button")] },
+  ], ["README.md", "quick-start.md", "architecture.md", "runtime.md", "desktop.md",
+      "theme.md", "testing.md", "overview.md", "Button.md"]);
   await writeMap("en/book", [intro], ["README.md"]);
   await writeMap("zh/legacy", [intro], ["README.md"]);
   await writeMap("zh/book", [
@@ -76,6 +89,25 @@ test("目录、子目录、分组和单页按就近配置覆盖，不影响相�
     ["/zh/guide/three", true],
     ["/zh/guide/four", true],
   ]);
+});
+
+test("Maomi UI 的侧栏和翻页跟随顶部栏目，跨栏目链接仍能解析", async () => {
+  const { loadDocPage, getDocNavigation } = await import("../src/lib/docs");
+  const root = "/zh/nsh__maomiui/";
+  for (const section of [
+    ["quick-start", "theme"], ["architecture", "runtime", "testing"], ["desktop"], ["overview", "Button"],
+  ]) {
+    const paths = section.map(slug => root + slug);
+    for (const [index, slug] of section.entries()) {
+      const page = await loadDocPage("zh", "nsh__maomiui", slug);
+      assert.ok(page?.doc);
+      assert.ok(page.published.includes(root + "Button"));
+      const { items, prev, next } = await getDocNavigation(page.doc);
+      assert.deepEqual(items.flatMap(item => item.children ?? [item]).map(item => item.urlPath), paths);
+      assert.equal(prev?.urlPath, paths[index - 1]);
+      assert.equal(next?.urlPath, paths[index + 1]);
+    }
+  }
 });
 
 test("隐藏页头时服务端保留文档自己的导航，去掉全站页头及顶部占位", async () => {

@@ -48,6 +48,7 @@ export type DocItem = DocRef & DocMetadata & { contentRaw: string };
 
 export interface SidebarNode {
   type: "doc" | "group";
+  guide?: string;
   name: string;
   displayName: string;
   urlPath?: string;
@@ -66,6 +67,7 @@ export interface ModuleMeta {
 
 interface MapJsonItem {
   file?: string;
+  guide?: string;
   hideHeader?: boolean;
   title: string;
   order: number;
@@ -178,6 +180,7 @@ function normalizeMapJsonItem(item: unknown): MapJsonItem | null {
   return {
     file,
     title,
+    guide: typeof record.guide === "string" ? record.guide : undefined,
     hideHeader: typeof record.hideHeader === "boolean" ? record.hideHeader : undefined,
     order,
     children: children?.length ? children : undefined,
@@ -236,7 +239,7 @@ async function buildSidebarNodesFromMap(items: MapJsonItem[], ctx: BuildMapConte
         const children = await buildSidebarNodesFromMap(item.children, {
           ...ctx, hideHeader, sections: [...ctx.sections, item.title],
         });
-        if (children.length) nodes.push({ ...node, type: "group", children });
+        if (children.length) nodes.push({ ...node, type: "group", guide: item.guide, children });
         continue;
       }
       const file = files[index];
@@ -396,13 +399,31 @@ export const loadDocPage = cache(async (locale: string, moduleId: string, slug?:
   return { doc, moduleMeta, sidebarTree, published: docs.map((entry) => entry.urlPath) };
 });
 
-export async function getNeighbors(doc: DocItem) {
+// 与 docs/tools/maomi-ui-header.mjs 保持一致：相同 guide 共享一个栏目，
+// 未指定 guide 的组件分组和组件总览属于同一栏。首页仍使用完整目录。
+function maomiUiSection(items: SidebarNode[], currentPath: string) {
+  const guide = items.find(group => group.children?.some(item => item.urlPath === currentPath))?.guide;
+  return items.filter(item => item.type === "group"
+    ? item.guide === guide
+    : !guide && item.name === "overview.md");
+}
+
+export async function getDocNavigation(doc: DocItem) {
   const directory = await getModuleContent(doc.moduleId, doc.locale);
+  let items = directory?.sidebarTree ?? [];
+  let pages = directory?.docs ?? [];
+  let index = doc.order - 1;
+  if (doc.moduleId === "nsh__maomiui") {
+    items = maomiUiSection(items, doc.urlPath);
+    const paths = new Set(items.flatMap(item => (item.children ?? [item]).map(page => page.urlPath)));
+    pages = pages.filter(page => paths.has(page.urlPath));
+    index = pages.findIndex(page => page.urlPath === doc.urlPath);
+  }
   const [prev, next] = await Promise.all([
-    navigationLink(directory?.docs[doc.order - 2]),
-    navigationLink(directory?.docs[doc.order]),
+    navigationLink(pages[index - 1]),
+    navigationLink(pages[index + 1]),
   ]);
-  return { prev, next };
+  return { items, prev, next };
 }
 
 export async function getDocBySlug(locale: string, moduleId: string, slug: string[]) {

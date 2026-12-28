@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDocMetadata, readDocument } from "@/lib/docs";
+import { getDocMetadata, readDocument, type DocRef, type ModuleMeta } from "@/lib/docs";
 import { exportLabels, prepareExport } from "@/lib/llm-export";
 import { stripFrontmatter } from "@/lib/doc-summary";
 import {
@@ -28,15 +28,45 @@ function rateLimitGuard(request: NextRequest) {
   };
 }
 
-export async function handleLlmsIndex(request: NextRequest, locale: string) {
+async function renderModuleIndex(moduleMeta: ModuleMeta, docs: DocRef[], baseUrl: string, locale: string) {
+  const lines = [`# ${moduleMeta.title}`, ""];
+  if (moduleMeta.description) lines.push(`> ${moduleMeta.description}`, "");
+  const sections = new Map<string, string[]>();
+  for (const doc of docs) {
+    const meta = await getDocMetadata(doc);
+    if (!meta?.indexable) continue;
+    const group = doc.sections.join(" / ") || (locale === "en" ? "Overview" : "概览");
+    const entries = sections.get(group) ?? [];
+    const title = meta.title.replace(/[[\]\\]/g, "\\$&");
+    // 只取首段介绍，省略后续的示例操作和导航文字。
+    const summary = meta.shortSummary.split(/(?<=[。！？])\s+/, 1)[0];
+    entries.push(`- [${title}](${baseUrl}${doc.markdownPath}): ${summary}`);
+    sections.set(group, entries);
+  }
+  for (const [section, entries] of sections) lines.push(`## ${section}`, "", ...entries, "");
+  return lines.join("\n");
+}
+
+export async function handleLlmsIndex(request: NextRequest, locale: string, moduleId?: string) {
   const { rateLimit, limited } = rateLimitGuard(request);
   if (limited) return limited;
 
   const { baseUrl, siteTitle, siteDescription, siteConfig, directories, headers, unchanged } =
-    await prepareExport("index", request, locale);
+    await prepareExport("index", request, locale, moduleId);
+  if (moduleId !== undefined && !directories.length) {
+    return new NextResponse("Not Found", { status: 404 });
+  }
   const labels = exportLabels(locale);
   const responseHeaders = { ...headers, ...createRateLimitHeaders(rateLimit) };
   if (unchanged) return new NextResponse(null, { status: 304, headers: responseHeaders });
+
+  if (moduleId !== undefined) {
+    const { moduleMeta, docs } = directories[0];
+    const body = await renderModuleIndex(moduleMeta, docs, baseUrl, locale);
+    return new NextResponse(body, {
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...responseHeaders },
+    });
+  }
 
   const lines: string[] = [];
 

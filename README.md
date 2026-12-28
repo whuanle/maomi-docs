@@ -402,7 +402,9 @@ updatedAt: 2026-05-17
 
 历史链接可在站点配置中加入 `"docAliases": { "/zh/book/old": "/zh/book/intro" }`。使用同模块的无后缀路径，原地址已有文档时优先展示原文。没有对应目标的模块内 Markdown 链接仅显示文字。空文件、只有标题或占位说明的页面仍可阅读，输出 `noindex`，不进入站点地图和 AI 导出。
 
-`/llms.txt` 提供主地址、摘要和原文链接，`/llms-full.txt` 每篇最多 20,000 字符。客户端可带上上次响应的 `ETag` 作为 `If-None-Match`，未变化时返回 304。REST 和 MCP 的目录与正文返回 `canonicalUrl`、`markdownUrl`、`searchTitle` 和 `summary`。`/api/content?path=/zh/book` 可读取模块首页，超过 30,000 字符时可从 `markdownUrl` 继续读取。
+`/llms.txt`（也可用 `/llm.txt`）提供全站主地址、摘要和原文链接，`/llms-full.txt` 每篇最多 20,000 字符。只需要一个项目时，读取 `/{locale}/{moduleId}/llm.txt`。例如 `/zh/nsh__maomiui/llm.txt` 按目录列出 Maomi UI 已发布的文档和摘要，链接直接指向 Markdown 原文。
+
+客户端可带上上次响应的 `ETag` 作为 `If-None-Match`，未变化时返回 304。REST 和 MCP 的目录与正文返回 `canonicalUrl`、`markdownUrl`、`searchTitle` 和 `summary`。`/api/content?path=/zh/book` 可读取模块首页，超过 30,000 字符时可从 `markdownUrl` 继续读取。
 
 ### IndexNow 发布通知
 
