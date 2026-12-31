@@ -17,7 +17,34 @@ test("子菜单可单独设置短名称，保留模块原名、链接和介绍",
   assert.equal(project.title, "Maomi.LLM.Runtime");
 });
 
-test("未配置或有效成员不足两个时保留原有链接", () => {
+test("英文子菜单优先使用英文名称，未指定时保留原名称和链接", () => {
+  const framework = { id: "maomi_framework", title: "Maomi Framework" };
+  const mq = { id: "maomi_mq", title: "Maomi.MQ" };
+  const groups = [{
+    label: "Maomi 框架",
+    modules: [framework.id, mq.id],
+    labels: { maomi_framework: "Maomi 快速开发框架" },
+    labelsEn: { maomi_framework: "Maomi Rapid Development Framework" },
+  }];
+  for (const [locale, title] of [["zh", "Maomi 快速开发框架"], ["en", "Maomi Rapid Development Framework"]]) {
+    const [menu] = buildHeaderNavigation([mq, framework], groups, locale);
+    assert.ok("children" in menu);
+    assert.deepEqual(menu.children, [{ ...framework, title }, mq]);
+  }
+});
+
+test("显式配置单个模块时显示中英文下拉菜单，缺少该模块时跳过", () => {
+  const tutorial = { id: "learnkafka", title: "Kafka" };
+  const groups = [{ label: "中间件", labelEn: "Middleware", modules: [tutorial.id] }];
+  for (const [locale, label] of [["zh", "中间件"], ["en", "Middleware"]]) {
+    assert.deepEqual(buildHeaderNavigation([agent, tutorial, moai], groups, locale), [
+      agent, { label, description: "Kafka", children: [tutorial] }, moai,
+    ]);
+  }
+  assert.deepEqual(buildHeaderNavigation([agent], groups), [agent]);
+});
+
+test("未配置或多项分组有效成员不足两个时保留原有链接", () => {
   assert.deepEqual(buildHeaderNavigation(modules, []), modules);
   assert.deepEqual(buildHeaderNavigation(modules, [
     { label: "C#", modules: ["threads", "missing", "threads"] },

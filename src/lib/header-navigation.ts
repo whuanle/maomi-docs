@@ -1,8 +1,10 @@
 export interface HeaderGroup {
   label: string;
+  labelEn?: string;
   description?: string;
   modules: string[];
   labels?: Record<string, string>;
+  labelsEn?: Record<string, string>;
 }
 
 interface HeaderModule {
@@ -19,7 +21,7 @@ export interface HeaderDropdownItem {
 
 export type HeaderItem = HeaderModule | HeaderDropdownItem;
 
-export function buildHeaderNavigation(modules: HeaderModule[], groups: HeaderGroup[]): HeaderItem[] {
+export function buildHeaderNavigation(modules: HeaderModule[], groups: HeaderGroup[], locale = "zh"): HeaderItem[] {
   const byId = new Map(modules.map((item) => [item.id, item]));
   const grouped = new Map<string, HeaderDropdownItem>();
 
@@ -29,13 +31,14 @@ export function buildHeaderNavigation(modules: HeaderModule[], groups: HeaderGro
       .map((id) => byId.get(id))
       .filter((item): item is HeaderModule => item !== undefined)
       .map((item) => {
-        const title = group.labels?.[item.id]?.trim();
+        const title = (locale === "en" && group.labelsEn?.[item.id]?.trim()) || group.labels?.[item.id]?.trim();
         return title ? { ...item, title } : item;
       });
-    if (children.length < 2) continue;
+    // 允许显式配置单项菜单，多项分组因缺失或重叠只剩一项时仍保留原链接。
+    if (!children.length || (children.length === 1 && group.modules.length > 1)) continue;
 
     const dropdown = {
-      label: group.label,
+      label: locale === "en" && group.labelEn ? group.labelEn : group.label,
       description: group.description?.trim() || children.map((item) => item.title).join("、"),
       children,
     };

@@ -43,9 +43,10 @@ description: 痴者工良的技术专栏，分享 C#、云原生与 AI 开发实
       <fieldset aria-label="按主题筛选专栏">
         <label><input type="radio" name="topic" value="all" />全部</label>
         <label><input type="radio" name="topic" value="ai" />AI 开发</label>
-        <label><input type="radio" name="topic" value="cloud" />云原生</label>
+        <label><input type="radio" name="topic" value="microservices" />微服务</label>
+        <label><input type="radio" name="topic" value="middleware" />中间件</label>
         <label><input type="radio" name="topic" value="maomi" />Maomi</label>
-        <label><input type="radio" name="topic" value="csharp" />C#</label>
+        <label><input type="radio" name="topic" value="csharp" />.NET C#</label>
       </fieldset>
     </div>
     <div class="home-cards">
@@ -79,19 +80,19 @@ description: 痴者工良的技术专栏，分享 C#、云原生与 AI 开发实
         <h3>MoAI</h3>
         <p>将企业知识库、知识图谱和业务插件接入智能体。</p>
       </a>
-      <a href="/zh/kubernetes" data-topic="cloud">
+      <a href="/zh/kubernetes" data-topic="microservices">
         <svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ArrowUpRight"></use></svg>
         <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ShipWheel"></use></svg></i>
         <h3>Kubernetes</h3>
         <p>搭建集群，学习容器编排、应用部署与运维。</p>
       </a>
-      <a href="/zh/istio" data-topic="cloud">
+      <a href="/zh/istio" data-topic="microservices">
         <svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ArrowUpRight"></use></svg>
         <i class="cyan"><svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#Network"></use></svg></i>
         <h3>Istio</h3>
         <p>用服务网格管理流量，跟踪服务间的请求。</p>
       </a>
-      <a href="/zh/learnkafka" data-topic="cloud">
+      <a href="/zh/learnkafka" data-topic="middleware">
         <svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ArrowUpRight"></use></svg>
         <i class="orange"><svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#Workflow"></use></svg></i>
         <h3>Kafka</h3>
@@ -113,7 +114,7 @@ description: 痴者工良的技术专栏，分享 C#、云原生与 AI 开发实
         <svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ArrowUpRight"></use></svg>
         <i class="blue"><svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#MessagesSquare"></use></svg></i>
         <h3>Maomi.MQ</h3>
-        <p>发布和消费消息，配置路由与事件总线。</p>
+        <p>用 RabbitMQ 处理业务消息、Kafka 批量消费日志、Pulsar 按键订阅订单事件。</p>
       </a>
       <a href="/zh/threads" data-topic="csharp">
         <svg width="18" height="18" aria-hidden="true"><use href="/docs/zh/home/icons.svg#ArrowUpRight"></use></svg>
@@ -348,6 +349,7 @@ body:has(header [data-header-tool="search"] input) .home-nav { display: none; }
 
 .home-toolbar fieldset {
   display: flex;
+  flex-wrap: wrap;
   padding: 4px;
   border-radius: 12px;
   background: var(--wash);
@@ -385,7 +387,8 @@ body:has(header [data-header-tool="search"] input) .home-nav { display: none; }
 }
 
 .home-catalog:has([value="maomi"]:checked) a:not([data-topic~="maomi"]),
-.home-catalog:has([value="cloud"]:checked) a:not([data-topic~="cloud"]),
+.home-catalog:has([value="microservices"]:checked) a:not([data-topic~="microservices"]),
+.home-catalog:has([value="middleware"]:checked) a:not([data-topic~="middleware"]),
 .home-catalog:has([value="csharp"]:checked) a:not([data-topic~="csharp"]),
 .home-catalog:has([value="ai"]:checked) a:not([data-topic~="ai"]) {
   display: none;

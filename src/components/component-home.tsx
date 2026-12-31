@@ -1,3 +1,4 @@
+import { maomiStrings } from "@/lib/maomi-ui";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
@@ -12,6 +13,7 @@ interface ComponentHomeProps {
 }
 
 export function ComponentHome({ items, moduleRoot, children, articleStats }: ComponentHomeProps) {
+  const m = maomiStrings[moduleRoot.startsWith("/en/") ? "en" : "zh"];
   const guides = items.flatMap(item => {
     const href = item.children?.[0]?.urlPath;
     return item.guide && href ? [{ href, title: item.displayName }] : [];
@@ -37,7 +39,7 @@ export function ComponentHome({ items, moduleRoot, children, articleStats }: Com
           </div>
         </section>
 
-        <nav className={styles.guides} aria-label="开发指南">
+        <nav className={styles.guides} aria-label={m.guides}>
           {guides.map(({ href, title }) => (
             <Link key={href} href={href}>{title}</Link>
           ))}
@@ -46,22 +48,22 @@ export function ComponentHome({ items, moduleRoot, children, articleStats }: Com
         <ComponentCatalog items={items}>
           <section className={styles.benchmark}>
             <div className={styles.summary}>
-              <h2>百万行表格，按需渲染</h2>
+              <h2>{m.benchmark}</h2>
               <p>
-                <Link href={`${moduleRoot}/DataTable#百万行基准`}>DataTable</Link>
-                {" "}只加载可见行及其附近的数据。以下为 Windows 11 上的一次实测，使用 NSH 0.8.1，视口为 1280 × 800。
+                <Link href={`${moduleRoot}/DataTable#${m.benchmarkAnchor}`}>DataTable</Link>
+                {" "}{m.benchmarkText}
               </p>
             </div>
             <dl className={styles.metrics}>
-              <div><dt>表格总行数</dt><dd>1,000,000 <span>行</span></dd></div>
-              <div><dt>单次加载上限</dt><dd>256 <span>行</span></dd></div>
-              <div><dt>滚动帧耗时 P95 峰值</dt><dd>1.41 <span>ms</span></dd></div>
-              <div><dt>宿主进程峰值工作集</dt><dd>96.85 <span>MB</span></dd></div>
+              <div><dt>{m.total}</dt><dd>1,000,000 <span>{m.rows}</span></dd></div>
+              <div><dt>{m.batch}</dt><dd>256 <span>{m.rows}</span></dd></div>
+              <div><dt>{m.p95}</dt><dd>1.41 <span>ms</span></dd></div>
+              <div><dt>{m.memory}</dt><dd>96.85 <span>MB</span></dd></div>
             </dl>
           </section>
 
           <div className={styles.heading} id="components">
-            <h2><Link href={moduleRoot + "/overview"}>组件总览</Link></h2>
+            <h2><Link href={moduleRoot + "/overview"}>{m.overview}</Link></h2>
           </div>
         </ComponentCatalog>
       </div>

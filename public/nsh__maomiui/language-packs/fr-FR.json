@@ -1,0 +1,16 @@
+{
+  "locale": "fr-FR",
+  "direction": "ltr",
+  "messages": {
+    "common.confirm": "Confirmer",
+    "common.cancel": "Annuler",
+    "common.choose": "Choisir",
+    "form.field": "Ce champ",
+    "form.required": "{label} est obligatoire",
+    "form.email": "Saisissez une adresse e-mail valide",
+    "form.min": "{label} doit être supérieur ou égal à {limit}",
+    "file.choose": "Choisir des fichiers",
+    "file.type": "Type de fichier non pris en charge pour {name}",
+    "table.empty": "Aucune donnée"
+  }
+}

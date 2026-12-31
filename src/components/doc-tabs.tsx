@@ -1,5 +1,8 @@
 "use client";
 
+import { maomiStrings, previewUrl } from "@/lib/maomi-ui";
+import { useLocale } from "@/lib/i18n-context";
+
 import {
   Children,
   isValidElement,
@@ -40,6 +43,7 @@ interface CodeTabsProps {
  * - 所有面板常驻 DOM，Prism 首屏高亮全部代码，切换时复用同一个预览
  */
 export function CodeTabs({ children, compact, preview, previewHeight }: CodeTabsProps) {
+  const m = maomiStrings[useLocale()];
   const panels: TabPanelData[] = [];
   let defaultIndex = 0;
 
@@ -109,7 +113,7 @@ export function CodeTabs({ children, compact, preview, previewHeight }: CodeTabs
       <div className={compact ? "nsh-code-header" : undefined}>
         <div
           role="tablist"
-          aria-label={compact ? "示例源码" : "Code"}
+          aria-label={compact ? m.source : "Code"}
           className={compact ? "nsh-code-languages" : "flex gap-1 overflow-x-auto border-b border-[var(--border-default)]"}
           onKeyDown={event => {
             let next = current;
@@ -153,11 +157,11 @@ export function CodeTabs({ children, compact, preview, previewHeight }: CodeTabs
             type="button"
             className="nsh-code-copy"
             onClick={copyCode}
-            title={`复制 ${panels[current].label} 代码`}
-            aria-label={`复制 ${panels[current].label} 代码`}
+            title={m.copyLanguage(panels[current].label)}
+            aria-label={m.copyLanguage(panels[current].label)}
           >
             {copied === current ? <Check size={15} /> : <Copy size={15} />}
-            <span role="status">{copied === -1 ? "请手动复制" : copied === current ? "已复制" : ""}</span>
+            <span role="status">{copied === -1 ? m.manual : copied === current ? m.done : ""}</span>
           </button>
         )}
       </div>
@@ -193,23 +197,25 @@ export function CodeTabs({ children, compact, preview, previewHeight }: CodeTabs
 }
 
 function CodePreview({ demo, height }: { demo: string; height?: string }) {
+  const locale = useLocale();
+  const m = maomiStrings[locale];
   const frame = useRef<HTMLIFrameElement>(null);
-  const url = `/nsh__maomiui/${demo}.html`;
+  const url = previewUrl(demo, locale);
   return (
-    <section className="nsh-preview-pane" aria-label="实时预览">
+    <section className="nsh-preview-pane" aria-label={m.preview}>
       <div className="nsh-preview-toolbar">
         <Eye size={16} aria-hidden />
-        <span>实时预览</span>
-        <button type="button" aria-label="重置预览" title="重置预览"
+        <span>{m.preview}</span>
+        <button type="button" aria-label={m.restart} title={m.restart}
           onClick={() => { if (frame.current) frame.current.src = url; }}>
           <RotateCcw size={15} />
         </button>
-        <a href={url} target="_blank" rel="noopener noreferrer" aria-label="独立打开预览" title="独立打开预览">
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={m.openPreview} title={m.openPreview}>
           <ExternalLink size={15} />
         </a>
       </div>
       <div className="nsh-preview-stage">
-        <iframe ref={frame} className="nsh-code-preview" loading="lazy" title={`${demo} 交互示例`} src={url}
+        <iframe ref={frame} className="nsh-code-preview" loading="lazy" title={m.example(demo)} src={url}
           style={height && /^[1-9]\d{1,2}$/.test(height) ? { height: Number(height), width: "100%" } : undefined} />
       </div>
     </section>

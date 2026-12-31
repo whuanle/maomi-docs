@@ -1,0 +1,14 @@
+{
+  "a588b687fed4": "Synchronization has not begun yet",
+  "0070dc0d43e5": "Unable to start synchronization",
+  "a93983afe67f": "The data directory cannot be found. Please reselect the directory in the settings.",
+  "ded111409898": "The error has been confirmed, synchronization has stopped",
+  "ebbc53c42fd2": "The directory is missing, synchronization has not started",
+  "03cb2db27a71": "The synchronization server is not responding. Would you like to try again?",
+  "ca4d973c0b00": "Stop",
+  "3b7895bc2b9e": "Stopped, only 1 attempt was made",
+  "ee46e4fe8127": "The pop-up cannot be displayed; the connection has been stopped",
+  "26a6430a8d7a": "Retry failed",
+  "c0dff0c9c067": " connected, starting sync",
+  "bc623e840115": "Missing folder"
+}

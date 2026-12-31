@@ -1,4 +1,5 @@
 "use client";
+import { maomiStrings, previewUrl } from "@/lib/maomi-ui";
 
 import { Children, isValidElement, type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -195,7 +196,9 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
 
 export function DocContentClient({ content, directory, currentPath, links, title, afterTitle }: DocContentClientProps) {
   const articleRef = useRef<HTMLDivElement>(null);
-  const componentDocs = links.moduleRoot === "/zh/nsh__maomiui";
+  const language = currentPath.startsWith("/en/") ? "en" : "zh";
+  const m = maomiStrings[language];
+  const componentDocs = links.moduleRoot === `/${language}/nsh__maomiui`;
 
   // 预处理 content
   let processedContent = content;
@@ -264,16 +267,16 @@ export function DocContentClient({ content, directory, currentPath, links, title
       if (componentDocs && className === "nsh-import") {
         return (
           <div className="nsh-import">
-            <span>使用</span>
+            <span>{m.usage}</span>
             {children}
-            <span>文档</span>
-            <span>资源</span>
+            <span>{m.docs}</span>
+            <span>{m.resources}</span>
             <div>
               <a href="https://github.com/whuanle/nsh_maomiui" target="_blank" rel="noopener noreferrer">
-                <Github size={14} />源码仓库
+                <Github size={14} />{m.repository}
               </a>
               <a href="https://github.com/whuanle/nsh_maomiui/issues" target="_blank" rel="noopener noreferrer">
-                <MessageSquare size={14} />问题反馈
+                <MessageSquare size={14} />{m.issues}
               </a>
             </div>
           </div>
@@ -345,6 +348,12 @@ export function DocContentClient({ content, directory, currentPath, links, title
         </code>
       );
     },
+    iframe({ src, ...props }: ComponentPropsWithoutRef<"iframe"> & { node?: unknown }) {
+      const demo = componentDocs && typeof src === "string" && /^\/nsh__maomiui\/([A-Za-z][A-Za-z0-9]*)\.html(?:\?lang=(?:zh|en))?$/.exec(src);
+      return demo
+        ? <iframe loading="lazy" {...domProps(props)} src={previewUrl(demo[1], language)} />
+        : <iframe {...domProps(props)} src={src} />;
+    },
     // 自定义图片
     img({ src, alt, ...props }: ComponentPropsWithoutRef<"img"> & { node?: unknown }) {
       const imageSrc = typeof src === "string" ? src : undefined;
@@ -386,6 +395,11 @@ export function DocContentClient({ content, directory, currentPath, links, title
             {children}
           </a>
         );
+      }
+
+      if (componentDocs && resolvedHref?.startsWith("/nsh__maomiui/language-packs/")) {
+        const download = /\.json(?:[?#]|$)/.test(resolvedHref);
+        return <a href={resolvedHref} download={download || undefined} {...domProps(props)}>{children}</a>;
       }
 
       // 纯文本索引直接交给浏览器，避免 Next.js 预取或当成页面跳转。

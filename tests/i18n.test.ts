@@ -5,6 +5,23 @@ import { isSupportedLocale, getSiteConfig } from "../src/lib/site-config";
 import { resolveLegacyDocsRedirect } from "../src/lib/docs-asset";
 import { uiStrings, normalizeLocale, GENERIC_TITLE_PATTERN, htmlLang, ogLocale } from "../src/lib/i18n";
 import { summarize } from "../src/lib/doc-summary";
+import { previewUrl } from "../src/lib/maomi-ui";
+
+test("Maomi UI 两种语言共用示例，切换语言保留章节和栏目", async () => {
+  assert.equal(previewUrl("Button", "zh"), "/nsh__maomiui/Button.html");
+  assert.equal(previewUrl("Button", "en"), "/nsh__maomiui/Button.html?lang=en");
+  const zh = await getModuleContent("nsh__maomiui", "zh");
+  const en = await getModuleContent("nsh__maomiui", "en");
+  assert.ok(zh?.docs.length && en?.docs.length);
+  assert.deepEqual(en.docs.map(doc => doc.fileName), zh.docs.map(doc => doc.fileName));
+  assert.deepEqual(en.sidebarTree.map(item => item.guide), zh.sidebarTree.map(item => item.guide));
+  const page = await loadDocPage("en", "nsh__maomiui", "Button");
+  assert.ok(page?.doc);
+  assert.match(page.doc.contentRaw, /href="\/zh\/nsh__maomiui\/Button"/);
+  assert.match(page.doc.contentRaw, /href="\/en\/nsh__maomiui\/llm\.txt"/);
+  assert.match(page.doc.contentRaw, /ButtonSelection\.html\?lang=en/);
+  assert.doesNotMatch(page.doc.contentRaw, /previewText\(/);
+});
 
 test("站点配置开放 zh 与 en，未知语言不支持", async () => {
   const config = await getSiteConfig();
@@ -20,11 +37,9 @@ test("语言树按各自的 map.json 解析模块", async () => {
   const zh = await listModules("zh");
   const en = await listModules("en");
   assert.ok(zh.length > 1, "zh 读取 docs/zh 的全部模块");
-  // nsh__maomiui 首版仅提供中文交互文档。
   const enIds = en.map((m) => m.id);
   assert.ok(zh.some((m) => m.id === "nsh__maomiui"));
   for (const m of zh) {
-    if (m.id === "nsh__maomiui") continue;
     assert.ok(enIds.includes(m.id), `en 缺少模块 ${m.id}`);
   }
   assert.equal(en.find((m) => m.id === "maomi_mq")?.title, "Maomi.MQ");

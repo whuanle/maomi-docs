@@ -164,8 +164,14 @@ function normalizeHeaderGroups(value: unknown): HeaderGroup[] {
     const label = normalizeText(group?.label);
     if (!label || !Array.isArray(group.modules)) return [];
     const modules: string[] = group.modules.map(normalizeText).filter(Boolean);
-    const labels = Object.fromEntries(modules.map((id) => [id, normalizeText(group.labels?.[id])]));
-    return [{ label, modules, labels, description: normalizeText(group.description) }];
+    const normalizeLabels = (names?: Record<string, unknown>) =>
+      Object.fromEntries(modules.map((id) => [id, normalizeText(names?.[id])]));
+    return [{
+      label, labelEn: normalizeText(group.labelEn), modules,
+      labels: normalizeLabels(group.labels),
+      labelsEn: normalizeLabels(group.labelsEn),
+      description: normalizeText(group.description),
+    }];
   });
 }
 

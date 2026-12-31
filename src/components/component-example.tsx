@@ -1,12 +1,17 @@
 "use client";
 
+import { maomiStrings, previewUrl } from "@/lib/maomi-ui";
+import { useLocale } from "@/lib/i18n-context";
+
 import { useRef, useState, type ReactNode } from "react";
 import { Check, Code2, Copy, ExternalLink, RotateCcw } from "lucide-react";
 
 export function ComponentExample({ name, children }: { name: string; children: ReactNode }) {
+  const locale = useLocale();
+  const m = maomiStrings[locale];
   const root = useRef<HTMLDivElement>(null);
   const [showCode, setShowCode] = useState(false);
-  const [copyLabel, setCopyLabel] = useState("复制代码");
+  const [copyLabel, setCopyLabel] = useState<string>(m.copy);
 
   function toggleCode() {
     setShowCode(!showCode);
@@ -28,12 +33,12 @@ export function ComponentExample({ name, children }: { name: string; children: R
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code.textContent ?? "");
-      setCopyLabel("已复制");
+      setCopyLabel(m.done);
     } catch {
       if (!showCode) toggleCode();
-      setCopyLabel("请手动复制");
+      setCopyLabel(m.manual);
     }
-    setTimeout(() => setCopyLabel("复制代码"), 2200);
+    setTimeout(() => setCopyLabel(m.copy), 2200);
   }
 
   return (
@@ -42,14 +47,14 @@ export function ComponentExample({ name, children }: { name: string; children: R
       <div className="nsh-actions">
         <button type="button" onClick={toggleCode} aria-expanded={showCode}>
           <Code2 size={17} />
-          {showCode ? "收起代码" : "查看代码"}
+          {showCode ? m.hide : m.show}
         </button>
-        <button type="button" onClick={reset} aria-label="重置示例"><RotateCcw size={16} /></button>
-        <a target="_blank" rel="noopener noreferrer" href={`/nsh__maomiui/${name}.html`} aria-label="独立打开">
+        <button type="button" onClick={reset} aria-label={m.reset}><RotateCcw size={16} /></button>
+        <a target="_blank" rel="noopener noreferrer" href={previewUrl(name, locale)} aria-label={m.openExample}>
           <ExternalLink size={16} />
         </a>
-        <button type="button" onClick={copy} aria-label={copyLabel} data-feedback={copyLabel !== "复制代码"}>
-          {copyLabel === "已复制" ? <Check size={16} /> : <Copy size={16} />}
+        <button type="button" onClick={copy} aria-label={copyLabel} data-feedback={copyLabel !== m.copy}>
+          {copyLabel === m.done ? <Check size={16} /> : <Copy size={16} />}
           <span className="sr-only" role="status">{copyLabel}</span>
         </button>
       </div>

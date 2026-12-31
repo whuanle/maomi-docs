@@ -66,17 +66,44 @@
   "customHeadHtmlFile": "config/custom-head.html",
   "headerGroups": [
     {
-      "label": "C#",
-      "description": "通过 C# 示例学习多线程、反射、表达式树和深度学习。",
-      "modules": ["threads", "csharp_reflect", "cs_expression", "cs_pytorch"]
+      "label": "UI 框架",
+      "labelEn": "UI Frameworks",
+      "modules": ["nsh__maomiui"]
+    },
+    {
+      "label": "AI 系统",
+      "labelEn": "AI Systems",
+      "modules": ["moai"]
+    },
+    {
+      "label": "微服务",
+      "labelEn": "Microservices",
+      "modules": ["kubernetes", "istio"]
+    },
+    {
+      "label": "中间件",
+      "labelEn": "Middleware",
+      "modules": ["learnkafka"]
+    },
+    {
+      "label": "Maomi 框架",
+      "labelEn": "Maomi Frameworks",
+      "modules": ["maomi_framework", "maomi_mq"],
+      "labels": { "maomi_framework": "Maomi 快速开发框架" },
+      "labelsEn": { "maomi_framework": "Maomi Rapid Development Framework" }
+    },
+    {
+      "label": ".NET C#",
+      "description": "通过 C# 示例学习多线程、反射、表达式树、深度学习和 .NET 框架开发。",
+      "modules": ["threads", "csharp_reflect", "cs_expression", "cs_pytorch", "framework_tutorial"]
     },
     {
       "label": "Maomi LLM",
       "description": "文档转换与文本分片、CPU 本地模型推理。",
-      "modules": ["maomi_tomarkdown", "maomi_runtime"],
+      "modules": ["maomi_runtime", "maomi_tomarkdown"],
       "labels": {
-        "maomi_tomarkdown": "文档切分",
-        "maomi_runtime": "模型运行时"
+        "maomi_runtime": "CPU模型推理框架",
+        "maomi_tomarkdown": "文档处理框架"
       }
     }
   ],

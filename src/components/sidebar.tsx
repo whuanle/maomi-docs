@@ -1,7 +1,8 @@
 "use client";
+import { maomiStrings } from "@/lib/maomi-ui";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SidebarNode } from "@/lib/docs";
 import { ChevronRight, Menu, Search, X } from "lucide-react";
 import styles from "./component-navigation.module.css";
@@ -171,113 +172,101 @@ function filterNodes(nodes: SidebarNode[], keyword: string, catalog: boolean): S
   });
 }
 
+function subscribe() {
+  return () => {};
+}
+
+function readSessionValue(key: string) {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveSessionValue(key: string, value: string) {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Navigation still works when browser storage is disabled.
+  }
+}
+
 export function Sidebar({ items, currentPath }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [expandedState, setExpandedState] = useState<ExpandedState>({});
+  const [toggles, setToggles] = useState<ExpandedState>({});
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const ui = useUi();
 
   const pathSegments = currentPath.split("/").filter(Boolean);
   const moduleRootPath = pathSegments.length >= 2 ? `/${pathSegments[0]}/${pathSegments[1]}` : undefined;
+  const m = maomiStrings[pathSegments[0] === "en" ? "en" : "zh"];
   const catalog = pathSegments[1] === "nsh__maomiui";
   const filteredItems = useMemo(() => filterNodes(items, query, catalog), [items, query, catalog]);
   const scrollStorageKey = `sidebar-scroll:${moduleRootPath ?? "default"}`;
   const expandedStorageKey = `sidebar-expanded:${moduleRootPath ?? "default"}`;
-  const defaultExpandedState = useMemo(
-    () => collectExpandedState(items, currentPath, "root", 0, "default"),
-    [items, currentPath]
-  );
-  const activeExpandedState = useMemo(
-    () => collectExpandedState(items, currentPath, "root", 0, "active"),
-    [items, currentPath]
-  );
+  const expandedState = useMemo(() => {
+    if (catalog) return {};
+    const defaults = collectExpandedState(items, currentPath, "root", 0, "default");
+    if (!mounted) return defaults;
 
-  useEffect(() => {
-    let savedExpandedState: ExpandedState = {};
-    let animationFrameId = 0;
-
+    let saved: ExpandedState = {};
     try {
-      const rawSavedExpandedState = window.sessionStorage.getItem(expandedStorageKey);
-      if (rawSavedExpandedState) {
-        savedExpandedState = JSON.parse(rawSavedExpandedState) as ExpandedState;
-      }
+      saved = JSON.parse(readSessionValue(expandedStorageKey) ?? "{}");
     } catch {
-      savedExpandedState = {};
+      // Ignore invalid data from a previous visit.
     }
+    const active = collectExpandedState(items, currentPath, "root", 0, "active");
+    return { ...defaults, ...saved, ...active, ...toggles };
+  }, [catalog, items, currentPath, mounted, expandedStorageKey, toggles]);
 
-    animationFrameId = window.requestAnimationFrame(() => {
-      setExpandedState({
-        ...defaultExpandedState,
-        ...savedExpandedState,
-        ...activeExpandedState,
-      });
-    });
-
-    return () => {
-      window.cancelAnimationFrame(animationFrameId);
-    };
-  }, [expandedStorageKey, defaultExpandedState, activeExpandedState]);
+  useLayoutEffect(() => {
+    if (mounted && !catalog) {
+      saveSessionValue(expandedStorageKey, JSON.stringify(expandedState));
+    }
+  }, [mounted, catalog, expandedStorageKey, expandedState]);
 
   const handleToggleGroup = (itemKey: string) => {
-    setExpandedState((previousState) => {
-      const nextState = {
-        ...previousState,
-        [itemKey]: !(previousState[itemKey] ?? false),
-      };
-
-      window.sessionStorage.setItem(expandedStorageKey, JSON.stringify(nextState));
-      return nextState;
-    });
+    setToggles({ ...toggles, [itemKey]: !expandedState[itemKey] });
   };
 
-  useEffect(() => {
-    const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) {
+  // Restore after rendering the expanded tree, before the new article is painted.
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !mounted) return;
+
+    if (!catalog) {
+      const saved = readSessionValue(scrollStorageKey);
+      if (saved !== null && Number.isFinite(Number(saved))) {
+        container.scrollTop = Number(saved);
+      }
       return;
     }
 
-    const restoreScrollTop = () => {
-      if (catalog) {
-        const active = scrollContainer.querySelector<HTMLElement>('[aria-current="page"]');
-        if (active) {
-          const bounds = scrollContainer.getBoundingClientRect();
-          const visibleHeight = Math.min(bounds.bottom, window.innerHeight) - bounds.top;
-          const top = active.getBoundingClientRect().top - bounds.top;
-          if (visibleHeight > 0 && (top < 54 || top > visibleHeight - 64)) {
-            scrollContainer.scrollTop += top - visibleHeight / 3;
-          }
-        }
-        return;
+    const revealActive = () => {
+      const active = container.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active) return;
+      const bounds = container.getBoundingClientRect();
+      const visibleHeight = Math.min(bounds.bottom, window.innerHeight) - bounds.top;
+      const top = active.getBoundingClientRect().top - bounds.top;
+      if (visibleHeight > 0 && (top < 54 || top > visibleHeight - 64)) {
+        container.scrollTop += top - visibleHeight / 3;
       }
-      const savedScrollTop = window.sessionStorage.getItem(scrollStorageKey);
-      if (!savedScrollTop) {
-        return;
-      }
-
-      const parsedScrollTop = Number(savedScrollTop);
-      if (!Number.isFinite(parsedScrollTop)) {
-        return;
-      }
-
-      scrollContainer.scrollTop = parsedScrollTop;
     };
 
-    restoreScrollTop();
-    const animationFrameId = window.requestAnimationFrame(restoreScrollTop);
+    revealActive();
+    const animationFrameId = window.requestAnimationFrame(revealActive);
+    return () => window.cancelAnimationFrame(animationFrameId);
+  }, [scrollStorageKey, catalog, currentPath, open, mounted]);
 
-    const handleScroll = () => {
-      window.sessionStorage.setItem(scrollStorageKey, String(scrollContainer.scrollTop));
-    };
-
-    scrollContainer.addEventListener("scroll", handleScroll, { passive: true });
-
-    return () => {
-      window.cancelAnimationFrame(animationFrameId);
-      window.sessionStorage.setItem(scrollStorageKey, String(scrollContainer.scrollTop));
-      scrollContainer.removeEventListener("scroll", handleScroll);
-    };
-  }, [scrollStorageKey, catalog, currentPath, open]);
+  const saveScrollTop = () => {
+    const container = scrollContainerRef.current;
+    if (!catalog && container?.clientHeight) {
+      saveSessionValue(scrollStorageKey, String(container.scrollTop));
+    }
+  };
 
   return (
     <aside className={catalog ? styles.sidebar : "hidden lg:block shrink-0 border-r border-[var(--border-default)] w-[300px] bg-[var(--bg-secondary)]"}
@@ -285,11 +274,13 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
       {catalog && (
         <button className={styles.toggle} type="button" aria-expanded={open}
           aria-controls="component-nav" onClick={() => setOpen(!open)}>
-          {open ? <X size={16} /> : <Menu size={16} />} 文档目录
+          {open ? <X size={16} /> : <Menu size={16} />} {m.contents}
         </button>
       )}
       <div
         ref={scrollContainerRef}
+        onScroll={saveScrollTop}
+        onClickCapture={saveScrollTop}
         id={catalog ? "component-nav" : undefined}
         data-open={catalog ? open : undefined}
         className={catalog ? styles.scroll : "sticky top-[var(--site-header-height)] h-[calc(100vh-var(--site-header-height))] overflow-y-auto py-6"}
@@ -311,13 +302,13 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
             <input
               type="text"
-              aria-label={catalog ? "筛选目录" : ui.searchPlaceholder}
+              aria-label={catalog ? m.filter : ui.searchPlaceholder}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 if (catalog && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
               }}
-              placeholder={catalog ? "筛选目录" : ui.searchPlaceholder}
+              placeholder={catalog ? m.filter : ui.searchPlaceholder}
               className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-600)] focus:ring-1 focus:ring-[var(--accent-600)] transition-all"
             />
           </div>
@@ -325,7 +316,7 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
           <nav onClick={event => {
             if (catalog && (event.target as Element).closest("a")) setOpen(false);
           }}>
-            {catalog && !filteredItems.length && <p className="px-4 py-3 text-sm">没有匹配的文档</p>}
+            {catalog && !filteredItems.length && <p className="px-4 py-3 text-sm">{m.noPages}</p>}
             <ul className="space-y-0.5">
               {filteredItems.map((item, idx) => (
                 <SidebarItem 

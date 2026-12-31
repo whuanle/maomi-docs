@@ -21,7 +21,7 @@ export async function SitePage({ locale, hideHeader, children }: SitePageProps) 
     <>
       <SiteHeader
         locale={locale}
-        navigation={buildHeaderNavigation(modules, site.siteConfig.headerGroups)}
+        navigation={buildHeaderNavigation(modules, site.siteConfig.headerGroups, locale)}
         siteTitle={site.title}
         headerLinks={site.siteConfig.headerLinks}
       />

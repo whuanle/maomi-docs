@@ -1,5 +1,8 @@
 "use client";
 
+import { maomiStrings } from "@/lib/maomi-ui";
+import { useLocale } from "@/lib/i18n-context";
+
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Search } from "lucide-react";
@@ -39,8 +42,9 @@ interface IconItem {
   shape?: string;
 }
 
-const glyphs: IconItem[] = symbols.flatMap(([group, ...entries]) => entries.map(entry => {
-  const [glyph, name] = entry.split(" ");
+const glyphItems = (lang: string): IconItem[] => symbols.flatMap(([group, ...entries]) => entries.map(entry => {
+  const [glyph, zh, en] = entry.split(" ");
+  const name = lang === "en" ? en : zh;
   return { name, glyph, search: group + " " + entry };
 }));
 
@@ -72,6 +76,9 @@ function dataUri(markup: string) {
 }
 
 export function ComponentIcons() {
+  const locale = useLocale();
+  const m = maomiStrings[locale];
+  const glyphs = glyphItems(locale);
   const [items, setItems] = useState<IconItem[]>([]);
   const [license, setLicense] = useState("");
   const [failed, setFailed] = useState(false);
@@ -121,13 +128,13 @@ export function ComponentIcons() {
     return `<Image alt="${item.name}" style={{ width: ${size}, height: ${size}, backgroundColor: "transparent", borderRadius: 0 }} src="${dataUri(svg(item, size, color))}" />`;
   }
 
-  async function copy(text: string, kind: "字符" | "TSX") {
+  async function copy(text: string, kind: "glyph" | "TSX") {
     try {
       await navigator.clipboard.writeText(text);
       setStatus(kind);
     } catch {
       setManual(text);
-      setStatus("请手动复制");
+      setStatus("manual");
     }
   }
 
@@ -138,34 +145,34 @@ export function ComponentIcons() {
           {[false, true].map(glyph => (
             <button key={String(glyph)} type="button" aria-pressed={isGlyph === glyph}
               onClick={() => { setIsGlyph(glyph); changePage(0); }}>
-              {glyph ? `字形 ${glyphs.length}` : `Lucide ${items.length || ""}`}
+              {glyph ? `${m.glyphs} ${glyphs.length}` : `Lucide ${items.length || ""}`}
             </button>
           ))}
         </div>
         <label>
           <Search size={16} />
-          <input type="search" aria-label="搜索图标" placeholder="搜索图标，如 搜索、心形、arrow"
+          <input type="search" aria-label={m.searchIcon} placeholder={m.iconHint}
             value={query} onChange={event => { setQuery(event.target.value); changePage(0); }} />
         </label>
       </div>
       {active ? <>
         <div className="nsh-icon-settings">
           <strong>{active.name}</strong>
-          <label>大小
-            <select aria-label="图标大小" value={size} onChange={event => { setSize(Number(event.target.value)); setStatus(""); }}>
+          <label>{m.size}
+            <select aria-label={m.iconSize} value={size} onChange={event => { setSize(Number(event.target.value)); setStatus(""); }}>
               {[16, 20, 24, 32, 40].map(value => <option key={value}>{value}</option>)}
             </select>
           </label>
-          <label>颜色
-            <input type="color" aria-label="图标颜色" value={color} onChange={event => { setColor(event.target.value); setStatus(""); }} />
+          <label>{m.color}
+            <input type="color" aria-label={m.iconColor} value={color} onChange={event => { setColor(event.target.value); setStatus(""); }} />
           </label>
           <button type="button" onClick={() => copy(snippet(active), "TSX")}>
             {status === "TSX" ? <Check size={15} /> : <Copy size={15} />}
-            <span aria-live="polite">{status === "TSX" ? "已复制 TSX" : "复制 TSX"}</span>
+            <span aria-live="polite">{status === "TSX" ? m.copyTsxDone : m.copyTsx}</span>
           </button>
           {active.glyph ? (
-            <button type="button" onClick={() => copy(active.glyph!, "字符")}>
-              <span aria-live="polite">{status === "字符" ? "已复制字符" : "复制字符"}</span>
+            <button type="button" onClick={() => copy(active.glyph!, "glyph")}>
+              <span aria-live="polite">{status === "glyph" ? m.copyGlyphDone : m.copyGlyph}</span>
             </button>
           ) : (
             <a download={active.name + ".svg"} href={dataUri(svg(active, size, color).replace("</svg>",
@@ -174,7 +181,7 @@ export function ComponentIcons() {
             </a>
           )}
         </div>
-        {status === "请手动复制" && <label>请手动复制<textarea readOnly value={manual} onFocus={e => e.target.select()} /></label>}
+        {status === "manual" && <label>{m.manual}<textarea readOnly value={manual} onFocus={e => e.target.select()} /></label>}
         <div className="nsh-icon-list" ref={list}>
           {visible.map(item => (
             <button type="button" key={item.name} aria-label={item.name} title={item.name}
@@ -186,15 +193,15 @@ export function ComponentIcons() {
           ))}
         </div>
         <div className="nsh-icon-pages">
-          <span>共 {matches.length} 个</span>
-          <button type="button" aria-label="上一页图标" disabled={!page} onClick={() => changePage(page - 1)}><ChevronLeft size={16} /></button>
+          <span>{m.iconCount(matches.length)}</span>
+          <button type="button" aria-label={m.prev} disabled={!page} onClick={() => changePage(page - 1)}><ChevronLeft size={16} /></button>
           {page + 1} / {pages}
-          <button type="button" aria-label="下一页图标" disabled={page + 1 >= pages} onClick={() => changePage(page + 1)}><ChevronRight size={16} /></button>
+          <button type="button" aria-label={m.next} disabled={page + 1 >= pages} onClick={() => changePage(page + 1)}><ChevronRight size={16} /></button>
         </div>
       </> : !isGlyph && !items.length ? (
-        failed ? <button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>重新加载图标</button> : "正在加载图标…"
-      ) : <p>没有匹配的图标。<button type="button" onClick={() => setQuery("")}>清空搜索</button></p>}
-      {!isGlyph && license && <details><summary>Lucide 图标许可</summary><pre>{license}</pre></details>}
+        failed ? <button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>{m.retryIcons}</button> : m.loading
+      ) : <p>{m.noIcons}<button type="button" onClick={() => setQuery("")}>{m.clear}</button></p>}
+      {!isGlyph && license && <details><summary>{m.license}</summary><pre>{license}</pre></details>}
     </div>
   );
 }

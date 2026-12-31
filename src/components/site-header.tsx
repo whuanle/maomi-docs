@@ -11,6 +11,7 @@ import { isLocale } from "@/lib/i18n";
 import { useUi } from "@/lib/i18n-context";
 import { SiteLinkItem } from "./site-link-item";
 import { ThemeToggle } from "./theme-toggle";
+import { ThemeSettings } from "./theme-settings";
 import { GlobalSearch } from "./global-search";
 import { useHeaderTooltip } from "./header-tooltip";
 
@@ -155,6 +156,7 @@ export function SiteHeader({
                 {ui.switchLocale}
               </Link>
               <ThemeToggle />
+              <ThemeSettings />
             </div>
             {tooltip}
           </div>
@@ -238,7 +240,7 @@ function HeaderDropdown({ group, locale, activeId, describe }: {
         ref={panel}
         id={panelId}
         hidden={!open}
-        className="absolute top-full z-10 mt-2 max-h-[50dvh] w-48 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] p-1.5 shadow-lg"
+        className="absolute top-full z-10 mt-2 max-h-[50dvh] w-max min-w-48 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] p-1.5 shadow-lg"
       >
         {group.children.map((item) => (
           <Link

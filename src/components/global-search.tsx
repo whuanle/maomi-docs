@@ -30,7 +30,7 @@ export function GlobalSearch({ locale, label }: { locale: string; label?: string
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="flex h-9 min-w-[112px] items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]"
+        className="flex h-9 w-9 sm:w-auto sm:min-w-[112px] items-center justify-center sm:justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-secondary)] sm:px-3 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]"
         aria-label={ui.openSearch}
         title={ui.openSearch}
       >

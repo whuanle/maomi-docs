@@ -8,6 +8,8 @@ import { getSiteUrl, isSiteUrlConfigured } from "@/lib/site-url";
 import { htmlLang, normalizeLocale, ogLocale } from "@/lib/i18n";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import "./theme-presets.css";
+import "./theme-settings.css";
 
 // proxy.ts 把 URL 首段语言放进请求头；根布局据此输出 <html lang> 与站点级 schema。
 async function requestLocale() {

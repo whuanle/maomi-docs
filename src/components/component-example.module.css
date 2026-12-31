@@ -26,7 +26,7 @@
 }
 .reference :global(.nsh-import) {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 4px 12px;
   color: var(--text-secondary);
   margin-top: -4px;
@@ -246,7 +246,6 @@
 }
 @container (max-width: 560px) {
   .reference :global(.nsh-comparison) { grid-template-columns: minmax(0, 1fr); }
-  .reference :global(.nsh-import) { grid-template-columns: 32px minmax(0, 1fr); }
   .reference :global(.nsh-example) h3 + p { margin-inline: 16px; }
   .reference :global(.nsh-actions) { padding-inline: 5px; gap: 0; }
   .reference :global(.nsh-actions) :is(button, a)[aria-label] { width: 40px; height: 40px; }
