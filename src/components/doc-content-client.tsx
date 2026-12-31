@@ -302,7 +302,7 @@ export function DocContentClient({ content, directory, currentPath, links, title
     },
     table({ children, ...props }: ComponentPropsWithoutRef<"table">) {
       const table = <table {...domProps(props)}>{children}</table>;
-      return componentDocs ? <div className="nsh-table">{table}</div> : table;
+      return <div className={componentDocs ? "nsh-table" : "docs-table"}>{table}</div>;
     },
     // 自定义 pre 标签（代码块容器）
     pre({ children }: ComponentPropsWithoutRef<"pre">) {

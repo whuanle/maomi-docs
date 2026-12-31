@@ -3,6 +3,7 @@
 
 :root, [data-theme-preview="classic"] {
   --site-header-height: 65px;
+  --doc-toolbar-height: 0px;
   /* ===== 浅色主题 - 简洁蓝白风格 ===== */
   --bg-primary: #ffffff;
   --bg-secondary: #f5f5f5;
@@ -111,7 +112,8 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
 /* 文档排版 */
-.docs-prose { 
+.docs-prose {
+  overflow-wrap: anywhere;
   color: var(--text-prose); 
   font-size: 16px; 
   line-height: 1.75; 
@@ -132,7 +134,7 @@ body {
   color: var(--text-heading);
   font-weight: 700;
   letter-spacing: -0.01em;
-  scroll-margin-top: 100px;
+  scroll-margin-top: calc(var(--site-header-height) + var(--doc-toolbar-height) + 16px);
 }
 
 .docs-prose h1 {
@@ -303,10 +305,18 @@ body {
 }
 
 /* 表格 */
+.docs-table {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+
+.docs-table > table {
+  overflow-wrap: normal;
+}
+
 .docs-prose table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1.5rem 0;
   font-size: 0.875rem;
 }
 
@@ -326,18 +336,15 @@ body {
   background: var(--bg-secondary);
 }
 
-@media (max-width: 768px) {
-  .docs-prose :is(a, code:not(pre code)) {
+@media (width < 64rem) {
+  :root { --doc-toolbar-height: 45px; }
+  /* Maomi UI 自带固定页头，首屏在 ResizeObserver 运行前就要留出它的高度。 */
+  body:has(#maomi-top) { --site-header-height: var(--mm-height, 64px); }
+  .docs-table table { width: max-content; min-width: 100%; }
+  .docs-table :is(th, td) {
+    max-width: min(50vw, 22rem);
     overflow-wrap: anywhere;
-  }
-
-  .docs-prose table {
-    display: block;
-    overflow-x: auto;
-  }
-
-  .docs-prose th {
-    white-space: nowrap;
+    vertical-align: top;
   }
 }
 
@@ -437,6 +444,15 @@ body {
   .docs-prose h4 { font-size: 1.3125rem; }
   .docs-prose h5 { font-size: 1.125rem; }
   .docs-prose h6 { font-size: 1rem; }
+}
+
+@media (width < 40rem) {
+  .docs-prose h1 { font-size: 1.75rem; margin-bottom: 1rem; line-height: 1.3; }
+  .docs-prose h2 { font-size: 1.4375rem; margin: 2rem 0 0.875rem; }
+  .docs-prose h3 { font-size: 1.25rem; margin: 1.75rem 0 0.75rem; }
+  .docs-prose h4 { font-size: 1.125rem; }
+  .docs-prose :is(ul, ol) { padding-left: 1.25rem; }
+  .docs-prose :is(blockquote, pre) { padding-inline: 0.75rem; }
 }
 
 /* PrismJS 代码高亮 - 亮色主题 */

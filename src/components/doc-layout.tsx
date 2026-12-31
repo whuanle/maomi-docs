@@ -53,14 +53,14 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
   const overview = catalog && currentPath === moduleRootPath + "/overview";
   const ui = useUi();
   return (
-    <div className={catalog ? nav.layout : "flex w-full"}>
+    <div className={catalog ? nav.layout : "w-full lg:flex"}>
       <Sidebar key={catalog ? sidebarItems[0]?.guide ?? "overview" : undefined}
-        items={sidebarItems} currentPath={currentPath} />
+        items={sidebarItems} currentPath={currentPath} moduleTitle={moduleTitle} />
 
       <main className="flex-1 min-w-0">
-        <div className={catalog ? nav.content : "max-w-[1100px] mx-auto px-6 sm:px-8 lg:px-12 py-8 lg:py-10"}>
+        <div className={catalog ? nav.content : "max-w-[1100px] mx-auto px-4 sm:px-8 lg:px-12 py-5 sm:py-8 lg:py-10"}>
           {/* Breadcrumb */}
-          {!catalog && <nav className="flex items-center gap-2 text-sm text-[var(--text-tertiary)] mb-5">
+          {!catalog && <nav className="hidden lg:flex items-center gap-2 text-sm text-[var(--text-tertiary)] mb-5">
             <Link href={moduleRootPath} className="hover:text-[var(--accent-600)]">
               {moduleTitle}
             </Link>
@@ -84,7 +84,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
           {overview && <ComponentCatalog items={sidebarItems} />}
 
           {/* Prev/Next Navigation */}
-          <div className="mt-16 pt-8 border-t border-[var(--border-default)]">
+          <div className="mt-10 sm:mt-16 pt-6 sm:pt-8 border-t border-[var(--border-default)] [overflow-wrap:anywhere]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {prev ? (
                 <Link

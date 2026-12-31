@@ -13,7 +13,7 @@
   font-size: clamp(21px, 3cqw, 24px);
   font-weight: 550;
   margin: 38px 0 14px;
-  scroll-margin-top: calc(var(--site-header-height) + 16px);
+  scroll-margin-top: calc(var(--site-header-height) + var(--doc-toolbar-height) + 16px);
 }
 .reference :global(.docs-prose) h3 { font-size: 18px; font-weight: 550; margin: 26px 0 12px; }
 .reference :global(.docs-prose) a { overflow-wrap: anywhere; }
@@ -133,7 +133,7 @@
   background: var(--bg-primary);
   transition: border-color .18s, box-shadow .18s;
   overflow: hidden;
-  scroll-margin-top: calc(var(--site-header-height) + 12px);
+  scroll-margin-top: calc(var(--site-header-height) + var(--doc-toolbar-height) + 12px);
 }
 .reference :global(.nsh-example):is(:focus-within, :hover) {
   border-color: var(--border-strong);

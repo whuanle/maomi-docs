@@ -75,8 +75,8 @@ export function SiteHeader({
         ref={headerRef}
         className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--border-default)] bg-[var(--bg-primary)]"
       >
-        <div className="w-full px-4 lg:px-8">
-          <div className="grid min-h-[65px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 py-3 max-[960px]:grid-cols-[auto_minmax(0,1fr)] max-[960px]:gap-y-3">
+        <div className="w-full px-3 sm:px-4 lg:px-8">
+          <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-2 lg:min-h-[65px] lg:gap-x-4 lg:py-3">
             <Link
               href={homeHref}
               className="inline-flex min-w-0 items-center gap-2.5 whitespace-nowrap hover:opacity-80 transition-opacity"
@@ -88,14 +88,15 @@ export function SiteHeader({
                 width={36}
                 height={36}
                 priority
-                className="h-9 w-9 rounded-lg object-contain"
+                className="size-8 rounded-lg object-contain lg:size-9"
               />
-              <span className="hidden whitespace-nowrap font-semibold text-[var(--text-primary)] sm:block">
+              <span className="hidden truncate font-semibold text-[var(--text-primary)] max-[370px]:hidden! sm:block">
                 {siteTitle}
               </span>
             </Link>
 
-            <nav aria-label="文档模块" className="flex min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-2 px-2 max-[960px]:col-span-2 max-[960px]:row-start-2 max-[960px]:px-0">
+            <MobileModules key={pathname} navigation={navigation} activeId={activeId} locale={locale} />
+            <nav aria-label={ui.modules} className="hidden min-w-0 flex-wrap items-center justify-center gap-x-1 gap-y-2 px-2 lg:flex">
               {navigation.map((item) => {
                 if ("children" in item) {
                   return (
@@ -123,7 +124,7 @@ export function SiteHeader({
               })}
             </nav>
 
-            <div className="flex items-center justify-end gap-1 whitespace-nowrap max-[960px]:col-start-2 max-[960px]:row-start-1">
+            <div className="flex items-center justify-end gap-1 whitespace-nowrap max-[360px]:gap-0">
               {headerLinks.length > 0 && (
                 <div className="mr-1 hidden items-center gap-1 xl:flex">
                   {headerLinks.map((link) => (
@@ -144,7 +145,7 @@ export function SiteHeader({
                 {...describe(ui.apiLabel, ui.apiDesc)}
               >
                 <SquareCode aria-hidden className="size-4" />
-                API
+                <span className="hidden min-[420px]:inline">API</span>
               </Link>
               <GlobalSearch locale={locale} />
               <Link
@@ -153,7 +154,8 @@ export function SiteHeader({
                 title={ui.switchLocaleTitle}
                 className={navItemClass(false)}
               >
-                {ui.switchLocale}
+                <span className="min-[420px]:hidden">{otherLocale === "en" ? "EN" : "中"}</span>
+                <span className="hidden min-[420px]:inline">{ui.switchLocale}</span>
               </Link>
               <ThemeToggle />
               <ThemeSettings />
@@ -165,6 +167,40 @@ export function SiteHeader({
 
       <div className="h-[var(--site-header-height)]" />
     </>
+  );
+}
+
+function MobileModules({ navigation, activeId, locale }: Pick<SiteHeaderProps, "navigation" | "locale"> & { activeId?: string }) {
+  const ui = useUi();
+  const id = useId();
+  return (
+    <nav aria-label={ui.modules} className="lg:hidden">
+      <button type="button" popoverTarget={id} className="flex h-10 items-center gap-1 px-1 text-sm font-medium">
+        {ui.modules} <ChevronDown aria-hidden size={16} />
+      </button>
+      <div id={id} popover="auto"
+        className="fixed inset-x-0 top-[var(--site-header-height)] bottom-auto m-0 max-h-[calc(100dvh-var(--site-header-height)-1rem)] w-full overflow-y-auto overscroll-contain border-b bg-[var(--bg-primary)] p-3 shadow-lg lg:hidden"
+        onClick={event => {
+          if ((event.target as Element).closest("a")) event.currentTarget.hidePopover();
+        }}>
+        {navigation.map(item => {
+          const pages = "children" in item ? item.children : [item];
+          return (
+            <div key={pages[0].id} className="border-b last:border-0">
+              {"children" in item && <div className="px-3 pt-3 text-xs text-[var(--text-secondary)]">{item.label}</div>}
+              {pages.map(page => (
+                <Link key={page.id} href={`/${locale}/${page.id}`}
+                  aria-current={activeId === page.id ? "page" : undefined}
+                  className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm aria-[current=page]:bg-[var(--accent-50)] aria-[current=page]:text-[var(--accent-700)]">
+                  {page.title}
+                  {activeId === page.id && <Check aria-hidden size={16} />}
+                </Link>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 

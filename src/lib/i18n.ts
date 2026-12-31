@@ -47,6 +47,8 @@ export interface UiStrings {
   copyMarkdownSource: string;
   copied: string;
   tocTitle: string;
+  modules: string;
+  closeMenu: string;
   backToTop: string;
   backToModuleHome: string;
   backToHome: string;
@@ -94,6 +96,8 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     copyMarkdownSource: "复制 Markdown 源码",
     copied: "已复制",
     tocTitle: "本页目录",
+    modules: "专栏",
+    closeMenu: "关闭目录",
     backToTop: "回到顶部",
     backToModuleHome: "返回模块首页",
     backToHome: "返回首页",
@@ -139,6 +143,8 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     copyMarkdownSource: "Copy Markdown source",
     copied: "Copied",
     tocTitle: "On this page",
+    modules: "Topics",
+    closeMenu: "Close contents",
     backToTop: "Back to top",
     backToModuleHome: "Back to module home",
     backToHome: "Back to home",

@@ -115,11 +115,11 @@ export default async function DocumentPage({ params, searchParams }: Props) {
     </ComponentHome>
   );
   if (!slug) return renderPage(
-    <div className="flex w-full">
-      <Sidebar items={sidebarTree} currentPath={moduleRoot} />
+    <div className="w-full lg:flex">
+      <Sidebar items={sidebarTree} currentPath={moduleRoot} moduleTitle={doc.moduleTitle} />
       <main className="flex-1 min-w-0">
-        <article className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="mb-6"><ServerArticleStats docPath={doc.sourcePath} /></div>
+        <article className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
+          <div className="mb-4 sm:mb-6"><ServerArticleStats docPath={doc.sourcePath} /></div>
           <DocContent content={doc.contentRaw} directory={directory} currentPath={moduleRoot}
             title={doc.title} links={links} />
         </article>

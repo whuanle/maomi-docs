@@ -4,13 +4,14 @@ import { maomiStrings } from "@/lib/maomi-ui";
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SidebarNode } from "@/lib/docs";
-import { ChevronRight, Menu, Search, X } from "lucide-react";
+import { ChevronRight, ListTree, Search, X } from "lucide-react";
 import styles from "./component-navigation.module.css";
 import { useUi } from "@/lib/i18n-context";
 
 interface SidebarProps {
   items: SidebarNode[];
   currentPath: string;
+  moduleTitle: string;
 }
 
 type ExpandedState = Record<string, boolean>;
@@ -106,6 +107,7 @@ function SidebarItem({
           </div>
         ) : <button
           onClick={() => onToggle(itemKey)}
+          aria-expanded={isExpanded}
           className={`w-full flex items-center justify-between ${indentClass} pr-3 py-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-md transition-colors`}
         >
           <span>{item.displayName}</span>
@@ -192,12 +194,13 @@ function saveSessionValue(key: string, value: string) {
   }
 }
 
-export function Sidebar({ items, currentPath }: SidebarProps) {
+export function Sidebar({ items, currentPath, moduleTitle }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [toggles, setToggles] = useState<ExpandedState>({});
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
   const ui = useUi();
 
   const pathSegments = currentPath.split("/").filter(Boolean);
@@ -232,12 +235,22 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
     setToggles({ ...toggles, [itemKey]: !expandedState[itemKey] });
   };
 
+  useLayoutEffect(() => {
+    const drawer = drawerRef.current;
+    if (!drawer || !open) return;
+    drawer.showModal();
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const close = () => drawer.close();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [open]);
+
   // Restore after rendering the expanded tree, before the new article is painted.
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     if (!container || !mounted) return;
 
-    if (!catalog) {
+    if (!catalog && !open) {
       const saved = readSessionValue(scrollStorageKey);
       if (saved !== null && Number.isFinite(Number(saved))) {
         container.scrollTop = Number(saved);
@@ -268,71 +281,88 @@ export function Sidebar({ items, currentPath }: SidebarProps) {
     }
   };
 
-  return (
-    <aside className={catalog ? styles.sidebar : "hidden lg:block shrink-0 border-r border-[var(--border-default)] w-[300px] bg-[var(--bg-secondary)]"}
-      onKeyDown={event => { if (catalog && event.key === "Escape") setOpen(false); }}>
-      {catalog && (
-        <button className={styles.toggle} type="button" aria-expanded={open}
-          aria-controls="component-nav" onClick={() => setOpen(!open)}>
-          {open ? <X size={16} /> : <Menu size={16} />} {m.contents}
-        </button>
-      )}
-      <div
-        ref={scrollContainerRef}
-        onScroll={saveScrollTop}
-        onClickCapture={saveScrollTop}
-        id={catalog ? "component-nav" : undefined}
-        data-open={catalog ? open : undefined}
-        className={catalog ? styles.scroll : "sticky top-[var(--site-header-height)] h-[calc(100vh-var(--site-header-height))] overflow-y-auto py-6"}
-      >
-        <div className={catalog ? "px-2" : "px-5"}>
-          {moduleRootPath && !catalog && (
-            <Link
-              href={moduleRootPath}
-              className="flex items-center gap-2 px-3 py-2 mb-4 text-sm text-[var(--accent-600)] hover:bg-[var(--bg-hover)] rounded-md transition-colors"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-              </svg>
-              {ui.backToModuleHome}
-            </Link>
-          )}
+  const navigation = (
+    <div
+      ref={scrollContainerRef}
+      onScroll={saveScrollTop}
+      onClickCapture={saveScrollTop}
+      onClick={event => {
+        if ((event.target as Element).closest("a")) drawerRef.current?.close();
+      }}
+      className={open ? styles.drawerScroll : catalog ? styles.scroll : styles.docScroll}
+    >
+      <div className={catalog ? "px-2" : "px-3 lg:px-5"}>
+        {moduleRootPath && !catalog && (
+          <Link
+            href={moduleRootPath}
+            className="flex items-center gap-2 px-3 py-2 mb-4 text-sm text-[var(--accent-600)] hover:bg-[var(--bg-hover)] rounded-md transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            {ui.backToModuleHome}
+          </Link>
+        )}
 
-          <div className={catalog ? styles.filter : "relative mb-4"}>
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              aria-label={catalog ? m.filter : ui.searchPlaceholder}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (catalog && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
-              }}
-              placeholder={catalog ? m.filter : ui.searchPlaceholder}
-              className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-600)] focus:ring-1 focus:ring-[var(--accent-600)] transition-all"
-            />
-          </div>
-
-          <nav onClick={event => {
-            if (catalog && (event.target as Element).closest("a")) setOpen(false);
-          }}>
-            {catalog && !filteredItems.length && <p className="px-4 py-3 text-sm">{m.noPages}</p>}
-            <ul className="space-y-0.5">
-              {filteredItems.map((item, idx) => (
-                <SidebarItem 
-                  key={idx} 
-                  item={item} 
-                  currentPath={currentPath} 
-                  parentKey="root"
-                  catalog={catalog}
-                  expandedState={expandedState}
-                  onToggle={handleToggleGroup}
-                />
-              ))}
-            </ul>
-          </nav>
+        <div className={catalog ? styles.filter : "relative mb-4 max-lg:sticky max-lg:top-0 max-lg:bg-[var(--bg-primary)] max-lg:py-1"}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            aria-label={catalog ? m.filter : ui.searchPlaceholder}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if ((catalog || open) && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+            }}
+            placeholder={catalog ? m.filter : ui.searchPlaceholder}
+            className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-600)] focus:ring-1 focus:ring-[var(--accent-600)] transition-all"
+          />
         </div>
+
+        <nav aria-label={m.contents}>
+          {!filteredItems.length && <p className="px-4 py-3 text-sm">{m.noPages}</p>}
+          <ul className="space-y-0.5">
+            {filteredItems.map((item, idx) => (
+              <SidebarItem
+                key={idx}
+                item={item}
+                currentPath={currentPath}
+                parentKey="root"
+                catalog={catalog}
+                expandedState={expandedState}
+                onToggle={handleToggleGroup}
+              />
+            ))}
+          </ul>
+        </nav>
       </div>
+    </div>
+  );
+
+  return (
+    <aside className={catalog ? styles.sidebar : styles.docSidebar}>
+      <div className={styles.toolbar}>
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+          <ListTree aria-hidden size={18} /> {m.contents}
+        </button>
+        {moduleRootPath && <Link href={moduleRootPath} className="truncate">{moduleTitle}</Link>}
+      </div>
+      {open ? (
+        <dialog ref={drawerRef} className={styles.drawer} aria-label={m.contents}
+          onClose={() => setOpen(false)}
+          onClick={event => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}>
+          <div className="flex shrink-0 items-center justify-between border-b pl-5 pr-2 py-1 font-medium">
+            {m.contents}
+            <button type="button" aria-label={ui.closeMenu} className="grid size-11 place-items-center"
+              onClick={() => drawerRef.current?.close()}>
+              <X aria-hidden size={20} />
+            </button>
+          </div>
+          {navigation}
+        </dialog>
+      ) : navigation}
     </aside>
   );
 }
