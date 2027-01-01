@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CopyMarkdownUrlButton } from "./copy-markdown-url-button";
 import type { ReactNode } from "react";
 import { useUi } from "@/lib/i18n-context";
 import styles from "./component-navigation.module.css";
@@ -15,7 +14,7 @@ interface TocItem {
 interface DocTocProps {
   catalog?: boolean;
   containerId: string;
-  markdownContent?: string;
+  copyButton?: ReactNode;
   articleStats?: ReactNode;
 }
 
@@ -31,7 +30,7 @@ function getHeaderOffset(element: Element) {
   return Number.isFinite(parsedValue) ? parsedValue : DEFAULT_HEADER_OFFSET;
 }
 
-export function DocToc({ containerId, markdownContent, articleStats, catalog }: DocTocProps) {
+export function DocToc({ containerId, copyButton, articleStats, catalog }: DocTocProps) {
   const [items, setItems] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const ui = useUi();
@@ -125,16 +124,12 @@ export function DocToc({ containerId, markdownContent, articleStats, catalog }: 
 
   const hasTocItems = items.length > 0;
 
-  if (!hasTocItems && !markdownContent && !articleStats && !catalog) return null;
+  if (!hasTocItems && !copyButton && !articleStats && !catalog) return null;
 
   return (
     <aside className={catalog ? styles.toc : "hidden xl:block w-[300px] shrink-0"}>
       <div className={catalog ? styles.anchors : "sticky top-[calc(var(--site-header-height)+16px)] max-h-[calc(100dvh-var(--site-header-height)-16px)] overflow-y-auto py-4"}>
-        {markdownContent ? (
-          <div className="mb-5 px-3">
-            <CopyMarkdownUrlButton markdownContent={markdownContent} />
-          </div>
-        ) : null}
+        {copyButton && <div className="mb-5 px-3">{copyButton}</div>}
 
         {articleStats && <div className="mb-5">{articleStats}</div>}
 

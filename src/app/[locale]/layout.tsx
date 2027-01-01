@@ -26,6 +26,7 @@ export default async function LocaleLayout({
         {children}
         <SiteFooter
           siteTitle={site.title}
+          hasDocumentLicense={Boolean(siteConfig.documentLicense)}
           footerLinks={siteConfig.footerLinks}
           beian={siteConfig.beian}
         />

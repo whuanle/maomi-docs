@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DocContentClient } from "../src/components/doc-content-client";
+import { DocContent } from "../src/components/doc-content";
 import { canonicalPath, resolveDocHref } from "../src/lib/doc-links";
 import { summarize, truncateSummary } from "../src/lib/doc-summary";
 import { parseDocPath } from "../src/contracts/docs";
@@ -14,7 +14,7 @@ const links = {
 };
 
 function render(content: string, title = "章节") {
-  return renderToStaticMarkup(createElement(DocContentClient, {
+  return renderToStaticMarkup(createElement(DocContent, {
     content, title, links, directory: "book/a", currentPath: "/zh/book/a/page",
   }));
 }
@@ -22,7 +22,7 @@ function render(content: string, title = "章节") {
 test("目录已包含语言时，章节链接只保留一层语言路径", () => {
   for (const locale of ["zh", "en"]) {
     const moduleRoot = `/${locale}/book`;
-    const html = renderToStaticMarkup(createElement(DocContentClient, {
+    const html = renderToStaticMarkup(createElement(DocContent, {
       content: "[OCR](../ocr.md#demo)", title: "章节",
       directory: `${locale}/book/appendix`, currentPath: `${moduleRoot}/appendix/page`,
       links: { ...links, moduleRoot, published: [`${moduleRoot}/ocr`] },

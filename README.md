@@ -179,6 +179,31 @@ your-doc-site/
 
 
 
+### 文档署名和授权协议
+
+在 `config/site.json` 中设置作者、公开站点地址和文档协议。例如本站使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+```json
+{
+  "author": "whuanle",
+  "url": "https://docs.whuanle.cn",
+  "copyMarkdownAttribution": true,
+  "documentLicense": {
+    "enabled": true,
+    "name": "CC BY-NC-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  }
+}
+```
+
+文档页面由服务端渲染，不随页面下发完整 Markdown 源文件。点击“复制 Markdown”时，浏览器才请求 `GET /api/markdown?path=/zh/istio/3.try`，取得带署名的完整原文。接口按当前发布目录校验页面路径，响应不缓存。选中正文复制在浏览器内完成，单独复制代码保持原样。
+
+两种正文复制方式都会在末尾附上作者、当前语言的文档地址和已启用的协议。作者留空时使用当前语言的站名。文档地址优先使用 `NEXT_PUBLIC_SITE_URL`，其次使用站点 `url`，两者都未设置时使用请求来源的站点地址。
+
+- `copyMarkdownAttribution` 默认开启。设为 `false` 仅关闭复制时追加的信息。
+- `documentLicense` 适用于全站文档。填写 `name` 即可启用，`url` 可选，仅支持 HTTP 和 HTTPS。删除配置或将 `enabled` 设为 `false` 可关闭协议声明，复制时仍可保留作者和文档链接。
+- 启用协议后，文档末尾和 AI 文档索引、全文导出会显示授权信息。REST 和 MCP 的目录及正文结果提供 `author`、`license` 字段。`.md` 下载响应末尾也会附上声明，磁盘源文件保持原样。
+
 ### 顶部导航分组
 
 在 `config/site.json` 中配置 `headerGroups`，每组的 `label` 是菜单名，`modules` 按下拉菜单的显示顺序填写 `docs/<locale>/map.json` 中的 `directory`。
@@ -647,7 +672,7 @@ http://your-host/mcp
 | `SEARCH_MAX_CONCURRENT_REQUESTS` | 搜索最大并发数 | `4` |
 | `SEARCH_INDEX_TTL_MS` | 搜索索引重新校验间隔（毫秒） | `300000` |
 | `SEARCH_IDLE_CLOSE_MS` | 搜索库空闲关闭时间（毫秒），0 表示保持打开 | `0` |
-| `DOCS_API_RATE_LIMIT_WINDOW_MS` | `/api/catalog`、`/api/content` 共享限流窗口 | `60000` |
+| `DOCS_API_RATE_LIMIT_WINDOW_MS` | `/api/catalog`、`/api/content`、`/api/markdown` 和 Markdown 下载共享限流窗口 | `60000` |
 | `DOCS_API_RATE_LIMIT_MAX_REQUESTS` | 每 IP 每窗口最大文档接口请求数 | `60` |
 | `DOCS_MAX_CONCURRENT_READS` | 文档读取全局并发上限 | `4` |
 | `STATS_RATE_LIMIT_WINDOW_MS` | 统计接口限流窗口 | `60000` |

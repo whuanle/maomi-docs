@@ -44,7 +44,14 @@ export interface DocCatalogModule {
   docs: Array<Pick<DocContentResult, "title" | "searchTitle" | "path" | "summary" | "canonicalUrl" | "markdownUrl">>;
 }
 
+export interface DocumentLicense {
+  name: string;
+  url?: string;
+}
+
 export interface DocCatalogResult {
+  author?: string;
+  license?: DocumentLicense;
   locale: string;
   modules: DocCatalogModule[];
   /** 目录是否被截断（文档数超过上限时为 true）。 */
@@ -52,6 +59,8 @@ export interface DocCatalogResult {
 }
 
 export interface DocContentResult {
+  author?: string;
+  license?: DocumentLicense;
   searchTitle: string;
   canonicalUrl: string;
   markdownUrl: string;

@@ -53,6 +53,12 @@
     "/zh/threads/3.task/6.async_await": "/zh/threads/3.task/5.async_await"
   },
   "author": "whuanle",
+  "copyMarkdownAttribution": true,
+  "documentLicense": {
+    "enabled": true,
+    "name": "CC BY-NC-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
   "keywords": [
     "技术文档",
     "教程",

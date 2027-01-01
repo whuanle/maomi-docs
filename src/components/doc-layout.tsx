@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { DocContent } from "./doc-content";
 import { DocToc } from "./doc-toc";
@@ -13,7 +11,8 @@ import "./component-icons.css";
 import type { ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
 import type { DocLinks } from "@/lib/doc-links";
-import { useUi } from "@/lib/i18n-context";
+import type { DocumentAttribution } from "@/lib/document-attribution";
+import { uiStrings } from "@/lib/i18n";
 
 interface DocItem {
   moduleId: string;
@@ -21,6 +20,7 @@ interface DocItem {
   title: string;
   moduleTitle: string;
   links: DocLinks;
+  attribution: DocumentAttribution;
   contentRaw: string;
   frontmatter: {
     title?: string;
@@ -51,7 +51,10 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
   const articleContainerId = "doc-article-content";
   const catalog = doc.moduleId === "nsh__maomiui";
   const overview = catalog && currentPath === moduleRootPath + "/overview";
-  const ui = useUi();
+  const ui = uiStrings(doc.locale);
+  const copyButton = doc.contentRaw ? (
+    <CopyMarkdownUrlButton key={currentPath} path={currentPath} />
+  ) : null;
   return (
     <div className={catalog ? nav.layout : "w-full lg:flex"}>
       <Sidebar key={catalog ? sidebarItems[0]?.guide ?? "overview" : undefined}
@@ -73,11 +76,11 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
           {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">{ui.updatedOn} {updatedAt}</div>}
           <article id={articleContainerId} className={catalog ? styles.reference : undefined}>
             <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
-              links={doc.links} title={title}
+              links={doc.links} title={title} attribution={doc.attribution}
               afterTitle={catalog && (
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 [--text-muted:var(--text-secondary)]">
                   {articleStats}
-                  <CopyMarkdownUrlButton markdownContent={doc.contentRaw} />
+                  {copyButton}
                 </div>
               )} />
           </article>
@@ -132,7 +135,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
         key={currentPath}
         catalog={catalog}
         containerId={articleContainerId}
-        markdownContent={catalog ? undefined : doc.contentRaw}
+        copyButton={catalog ? null : copyButton}
         articleStats={catalog ? undefined : articleStats}
       />
     </div>

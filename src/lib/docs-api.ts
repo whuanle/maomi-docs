@@ -1,5 +1,6 @@
 import { getDocBySlug, getDocMetadata, publishedDirectories, type DocItem } from "@/lib/docs";
 import { getSiteUrl } from "./site-url";
+import { getSiteInfo } from "./site-config";
 import { stripFrontmatter } from "@/lib/doc-summary";
 import {
   MAX_DOC_CONTENT_CHARS, MAX_DOCS_PER_MODULE, MAX_TOTAL_DOCS,
@@ -22,7 +23,7 @@ export function listCatalog(locale: string) {
 }
 
 async function buildDocCatalogIndex(locale: string): Promise<DocCatalogResult> {
-  const base = await getSiteUrl();
+  const [base, site] = await Promise.all([getSiteUrl(), getSiteInfo(locale)]);
   const result: DocCatalogModule[] = [];
   let emitted = 0;
   let truncated = false;
@@ -50,11 +51,12 @@ async function buildDocCatalogIndex(locale: string): Promise<DocCatalogResult> {
     });
   }
 
-  return { locale, modules: result, truncated };
+  return { locale, modules: result, truncated,
+    author: site.siteConfig.author || site.title, license: site.siteConfig.documentLicense };
 }
 
 async function formatDocContent(doc: DocItem): Promise<DocContentResult> {
-  const base = await getSiteUrl();
+  const [base, site] = await Promise.all([getSiteUrl(), getSiteInfo(doc.locale)]);
   const body = stripFrontmatter(doc.contentRaw).trim();
   const truncated = body.length > MAX_DOC_CONTENT_CHARS;
   const content = truncated
@@ -62,6 +64,7 @@ async function formatDocContent(doc: DocItem): Promise<DocContentResult> {
     : body;
 
   return {
+    author: site.siteConfig.author || site.title, license: site.siteConfig.documentLicense,
     title: doc.title, searchTitle: doc.searchTitle,
     summary: doc.summary, canonicalUrl: base + doc.urlPath, markdownUrl: base + doc.markdownPath,
     path: doc.urlPath,

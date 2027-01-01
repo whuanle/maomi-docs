@@ -119,14 +119,15 @@ const llmRateLimiter = new FixedWindowRateLimiter(
   getEnvNumber("LLM_RATE_LIMIT_WINDOW_MS", DEFAULT_LLM_RATE_LIMIT_WINDOW_MS),
   getEnvNumber("LLM_RATE_LIMIT_MAX_REQUESTS", DEFAULT_LLM_RATE_LIMIT_MAX_REQUESTS),
 );
-const docsApiRateLimiter = new FixedWindowRateLimiter(
-  getEnvNumber("DOCS_API_RATE_LIMIT_WINDOW_MS", DEFAULT_DOCS_API_RATE_LIMIT_WINDOW_MS),
-  getEnvNumber("DOCS_API_RATE_LIMIT_MAX_REQUESTS", DEFAULT_DOCS_API_RATE_LIMIT_MAX_REQUESTS),
-);
 // Next 各路由的模块图可能不同。共用计数器，错误类型仍由各自的调用方创建。
 const shared = globalThis as typeof globalThis & {
   __maomiConcurrency?: { search: number; read: number };
+  __maomiDocsRateLimiter?: FixedWindowRateLimiter;
 };
+const docsApiRateLimiter = (shared.__maomiDocsRateLimiter ??= new FixedWindowRateLimiter(
+  getEnvNumber("DOCS_API_RATE_LIMIT_WINDOW_MS", DEFAULT_DOCS_API_RATE_LIMIT_WINDOW_MS),
+  getEnvNumber("DOCS_API_RATE_LIMIT_MAX_REQUESTS", DEFAULT_DOCS_API_RATE_LIMIT_MAX_REQUESTS),
+));
 const active = (shared.__maomiConcurrency ??= { search: 0, read: 0 });
 const searchConcurrencyGuard = new ConcurrencyGuard(
   "search", getEnvNumber("SEARCH_MAX_CONCURRENT_REQUESTS", DEFAULT_SEARCH_MAX_CONCURRENT),

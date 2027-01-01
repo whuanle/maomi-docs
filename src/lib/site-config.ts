@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { unstable_noStore } from "next/cache";
 import type { HeaderGroup } from "./header-navigation";
+import type { DocumentLicense } from "@/contracts/docs";
 import { LOCALES, type Locale, isLocale } from "./i18n";
 
 export interface SiteLink {
@@ -28,6 +29,8 @@ export interface SiteConfig {
   url?: string;
   docAliases?: Record<string, string>;
   author?: string;
+  copyMarkdownAttribution: boolean;
+  documentLicense?: DocumentLicense;
   keywords?: string[];
   headerGroups: HeaderGroup[];
   headerLinks: SiteLink[];
@@ -45,6 +48,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   description: "探索技术文档和教程",
   url: undefined,
   author: undefined,
+  copyMarkdownAttribution: true,
   keywords: undefined,
   headerGroups: [],
   headerLinks: [],
@@ -68,6 +72,16 @@ const SITE_CONFIG_PATH = path.join(process.cwd(), "config", "site.json");
 
 function normalizeText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeDocumentLicense(value?: DocumentLicense & { enabled?: boolean }): DocumentLicense | undefined {
+  const name = normalizeText(value?.name);
+  if (!name || value?.enabled === false) return undefined;
+  const href = normalizeText(value?.url);
+  const url = URL.canParse(href) ? new URL(href) : null;
+  return url && (url.protocol === "https:" || url.protocol === "http:")
+    ? { name, url: url.href }
+    : { name };
 }
 
 function normalizeHtmlSnippet(value: unknown) {
@@ -245,6 +259,8 @@ export const getSiteConfig = cache(async function getSiteConfig(): Promise<SiteC
       description,
       url,
       author,
+      copyMarkdownAttribution: parsed.copyMarkdownAttribution !== false,
+      documentLicense: normalizeDocumentLicense(parsed.documentLicense),
       keywords,
       // 别名校验按已开放语言放行前缀，避免旧地址表混入未开放语言。
       docAliases: Object.fromEntries(Object.entries(parsed.docAliases ?? {}).filter(([from, to]) =>

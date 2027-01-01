@@ -71,6 +71,94 @@ test("单篇只读取一份原文，目录跨入口复用元数据且不加载�
   assert.ok(!Object.keys(require.cache).some((file) => file.includes("duckdb") && file.endsWith(".node")));
 });
 
+test("授权声明覆盖 AI 接口、导出和 Markdown 下载，修改配置使旧缓存失效", async () => {
+  const { GET: raw } = await import("../src/app/api/docs/[...path]/route");
+  const { GET: content } = await import("../src/app/api/content/route");
+  const { POST } = await import("../src/app/mcp/route");
+  const { handleLlmsIndex, handleLlmsFull } = await import("../src/lib/llms-render");
+  const config = join(root, "config/site.json");
+  await fs.mkdir(join(root, "config"), { recursive: true });
+  const license = { name: "Example License", url: "https://example.org/license" };
+  const write = (documentLicense: object) => fs.writeFile(config, JSON.stringify({
+    author: "Ada", url: "https://docs.example.org/", documentLicense,
+  }));
+  const path = "/zh/book/first";
+  const request = (tag = "") => new NextRequest("http://localhost/llms.txt", {
+    headers: { "If-None-Match": tag, "If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT" },
+  });
+  const download = (tag = "") => raw(request(tag), { params: Promise.resolve({ path: ["zh", "book", "first.md"] }) });
+  try {
+    await write(license);
+    const doc = await (await content(new NextRequest("http://localhost/api/content?path=" + path))).json();
+    assert.deepEqual(doc.license, license);
+    assert.equal(doc.author, "Ada");
+    assert.equal(doc.content, "shared alpha");
+    const rpc = await (await POST(tool("get_doc", { path }))).json();
+    assert.deepEqual(rpc.result.structuredContent, doc);
+    const index = await handleLlmsIndex(request(), "zh", "book");
+    const tag = index.headers.get("etag")!;
+    for (const response of [index, await handleLlmsIndex(request(), "zh"), await handleLlmsFull(request(), "zh")]) {
+      assert.match(await response.text(), /作者：Ada  \n授权协议：Example License/);
+    }
+    const file = await download();
+    const fileTag = file.headers.get("etag")!;
+    assert.match(file.headers.get("link")!, /rel="canonical".*rel="license"/);
+    assert.ok((await file.text()).endsWith("授权协议：Example License <https://example.org/license>\n"));
+    assert.equal((await download(fileTag)).status, 304);
+    await write({ ...license, enabled: false });
+    const changed = await handleLlmsIndex(request(tag), "zh", "book");
+    assert.equal(changed.status, 200);
+    assert.doesNotMatch(await changed.text(), /授权协议/);
+    assert.equal(await (await download(fileTag)).text(), await fs.readFile(join(dir, "first.md"), "utf8"));
+    await write({ name: "No link", url: "javascript:alert(1)" });
+    const { getSiteConfig } = await import("../src/lib/site-config");
+    assert.deepEqual((await getSiteConfig()).documentLicense, { name: "No link" });
+  } finally {
+    await fs.rm(config, { force: true });
+  }
+});
+
+test("按需复制只读取已发布页面，长文不截断，遵守配置并按 IP 限流", async () => {
+  const { GET } = await import("../src/app/api/markdown/route");
+  const { GET: raw } = await import("../src/app/api/docs/[...path]/route");
+  const config = join(root, "config/site.json");
+  await fs.mkdir(join(root, "config"), { recursive: true });
+  const file = join(dir, "first.md");
+  const original = await fs.readFile(file, "utf8");
+  const source = original + "x".repeat(31000) + "END";
+  const path = "/zh/book/first";
+  const ip = "192.0.2.77";
+  const copy = (page: string, client = ip) => GET(new NextRequest(
+    "https://example.org/api/markdown?" + new URLSearchParams({ path: page }),
+    { headers: { "x-forwarded-for": client } },
+  ));
+  try {
+    await fs.writeFile(file, source);
+    await fs.writeFile(config, JSON.stringify({ author: "Ada", documentLicense: { name: "Test" } }));
+    assert.equal((await copy("/zh/book/../first")).status, 400);
+    assert.equal((await copy("/zh/book/first.md")).status, 404);
+    assert.equal((await copy("/zh/book/unpublished")).status, 404);
+    assert.equal((await copy("/en/book/first")).status, 404);
+    const response = await copy(path);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.match(response.headers.get("content-type")!, /^text\/markdown/);
+    assert.equal(await response.text(), source + "\n\n---\n\n作者：Ada  \n文档链接：<https://example.org/zh/book/first>  \n授权协议：Test\n");
+    await fs.writeFile(config, '{"copyMarkdownAttribution":false}');
+    const second = await copy(path);
+    assert.equal(await second.text(), source);
+    const remaining = Number(second.headers.get("x-ratelimit-remaining"));
+    for (let i = 0; i < remaining; i++) await copy("");
+    assert.equal((await copy(path)).status, 429);
+    assert.equal((await raw(new NextRequest("https://example.org/docs/zh/book/first.md", {
+      headers: { "x-forwarded-for": ip },
+    }), { params: Promise.resolve({ path: ["zh", "book", "first.md"] }) })).status, 429);
+    assert.equal((await copy(path, "192.0.2.78")).status, 200);
+  } finally {
+    await fs.writeFile(file, original);
+    await fs.rm(config, { force: true });
+  }
+});
+
 test("REST 与 MCP 的空查询、超长查询和搜索结果兼容", async () => {
   const { GET } = await import("../src/app/api/search/route");
   const { POST } = await import("../src/app/mcp/route");

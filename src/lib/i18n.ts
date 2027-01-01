@@ -44,6 +44,7 @@ export interface UiStrings {
   likedToday: string;
   copyCode: string;
   copyMarkdown: string;
+  copying: string;
   copyMarkdownSource: string;
   copied: string;
   tocTitle: string;
@@ -93,6 +94,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     likedToday: "今天已点赞",
     copyCode: "复制代码",
     copyMarkdown: "复制 Markdown",
+    copying: "复制中…",
     copyMarkdownSource: "复制 Markdown 源码",
     copied: "已复制",
     tocTitle: "本页目录",
@@ -140,6 +142,7 @@ export const UI_STRINGS: Record<Locale, UiStrings> = {
     likedToday: "Already liked today",
     copyCode: "Copy code",
     copyMarkdown: "Copy Markdown",
+    copying: "Copying…",
     copyMarkdownSource: "Copy Markdown source",
     copied: "Copied",
     tocTitle: "On this page",

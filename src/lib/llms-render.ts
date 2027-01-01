@@ -28,9 +28,10 @@ function rateLimitGuard(request: NextRequest) {
   };
 }
 
-async function renderModuleIndex(moduleMeta: ModuleMeta, docs: DocRef[], baseUrl: string, locale: string) {
+async function renderModuleIndex(moduleMeta: ModuleMeta, docs: DocRef[], baseUrl: string, locale: string, notice: string) {
   const lines = [`# ${moduleMeta.title}`, ""];
   if (moduleMeta.description) lines.push(`> ${moduleMeta.description}`, "");
+  if (notice) lines.push(notice, "");
   const sections = new Map<string, string[]>();
   for (const doc of docs) {
     const meta = await getDocMetadata(doc);
@@ -51,7 +52,7 @@ export async function handleLlmsIndex(request: NextRequest, locale: string, modu
   const { rateLimit, limited } = rateLimitGuard(request);
   if (limited) return limited;
 
-  const { baseUrl, siteTitle, siteDescription, siteConfig, directories, headers, unchanged } =
+  const { baseUrl, siteTitle, siteDescription, siteConfig, notice, directories, headers, unchanged } =
     await prepareExport("index", request, locale, moduleId);
   if (moduleId !== undefined && !directories.length) {
     return new NextResponse("Not Found", { status: 404 });
@@ -62,7 +63,7 @@ export async function handleLlmsIndex(request: NextRequest, locale: string, modu
 
   if (moduleId !== undefined) {
     const { moduleMeta, docs } = directories[0];
-    const body = await renderModuleIndex(moduleMeta, docs, baseUrl, locale);
+    const body = await renderModuleIndex(moduleMeta, docs, baseUrl, locale, notice);
     return new NextResponse(body, {
       headers: { "Content-Type": "text/plain; charset=utf-8", ...responseHeaders },
     });
@@ -75,6 +76,7 @@ export async function handleLlmsIndex(request: NextRequest, locale: string, modu
   lines.push("");
   lines.push(`> ${siteDescription}`);
   lines.push("");
+  if (notice) lines.push(notice, "");
 
   if (baseUrl) {
     lines.push(labels.full(baseUrl));
@@ -124,7 +126,7 @@ export async function handleLlmsFull(request: NextRequest, locale: string) {
   const { rateLimit, limited } = rateLimitGuard(request);
   if (limited) return limited;
 
-  const { baseUrl, siteTitle, siteDescription, directories, headers, unchanged } =
+  const { baseUrl, siteTitle, siteDescription, notice, directories, headers, unchanged } =
     await prepareExport("full", request, locale);
   const labels = exportLabels(locale);
   const responseHeaders = { ...headers, ...createRateLimitHeaders(rateLimit) };
@@ -132,6 +134,7 @@ export async function handleLlmsFull(request: NextRequest, locale: string) {
 
   async function* exportText() {
     yield `# ${siteTitle}\n\n> ${siteDescription}\n\n`;
+    if (notice) yield notice + "\n\n";
     for (const { moduleMeta: module, docs } of directories) {
       if (!docs.length) continue;
       const description = module.description ? `\n\n${module.description}` : "";

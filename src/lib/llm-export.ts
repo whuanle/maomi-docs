@@ -3,14 +3,18 @@ import { getModuleContent, publishedDirectories } from "./docs";
 import { getSiteInfo } from "./site-config";
 import { getSiteUrl } from "./site-url";
 import { normalizeLocale } from "./i18n";
+import { formatAttribution } from "./document-attribution";
 
 // 先验证发布清单和文件版本。命中时无需读取 Markdown，也不用缓存整站正文。
 export async function prepareExport(kind: "index" | "full", request: Request, localeInput?: string, moduleId?: string) {
   const locale = normalizeLocale(localeInput);
   const [site, baseUrl] = await Promise.all([getSiteInfo(locale), getSiteUrl()]);
+  const { author, documentLicense } = site.siteConfig;
+  const notice = documentLicense ? formatAttribution(locale, author || site.title, documentLicense) : "";
   const hash = createHash("sha256").update(JSON.stringify(moduleId === undefined
     ? ["v2", kind, locale, baseUrl, site.title, site.description, site.siteConfig.headerLinks]
     : ["module-v1", kind, locale, baseUrl, moduleId]));
+  hash.update(notice);
   const directories = [];
   const source = moduleId === undefined ? publishedDirectories(locale) : [await getModuleContent(moduleId, locale)];
   for await (const directory of source) {
@@ -26,7 +30,7 @@ export async function prepareExport(kind: "index" | "full", request: Request, lo
   const tags = request.headers.get("if-none-match")?.split(",").map((tag) => tag.trim());
   const unchanged = tags?.includes(etag) || tags?.includes("*");
   const headers = { ETag: etag, "Cache-Control": "public, max-age=0, must-revalidate" };
-  return { baseUrl, siteConfig: site.siteConfig, siteTitle: site.title, siteDescription: site.description, directories, headers, unchanged };
+  return { baseUrl, siteConfig: site.siteConfig, siteTitle: site.title, siteDescription: site.description, notice, directories, headers, unchanged };
 }
 
 /** 导出文本里的段落标签按语言输出。 */

@@ -6,6 +6,20 @@ import { resolveLegacyDocsRedirect } from "../src/lib/docs-asset";
 import { uiStrings, normalizeLocale, GENERIC_TITLE_PATTERN, htmlLang, ogLocale } from "../src/lib/i18n";
 import { summarize } from "../src/lib/doc-summary";
 import { previewUrl } from "../src/lib/maomi-ui";
+import { appendNotice, copyNotice } from "../src/lib/document-attribution";
+
+test("复制 Markdown 按语言附上作者、页面地址和可选协议，关闭时保留原文", () => {
+  const origin = "http://localhost:3000";
+  const source = "# Guide\n\n正文\n";
+  const license = { name: "Example License", url: "https://example.org/license" };
+  const attribution = { author: "Ada", url: "https://docs.example.org/zh/book/intro", copy: true, license };
+  const notice = copyNotice(attribution, "zh", origin);
+  assert.equal(appendNotice(source, notice), "# Guide\n\n正文\n\n---\n\n作者：Ada  \n" +
+    "文档链接：<https://docs.example.org/zh/book/intro>  \n授权协议：Example License <https://example.org/license>\n");
+  assert.equal(copyNotice({ ...attribution, url: "/en/book/intro", license: undefined }, "en", origin),
+    "Author: Ada  \nDocument link: <http://localhost:3000/en/book/intro>");
+  assert.equal(appendNotice(source, copyNotice({ ...attribution, copy: false }, "zh", origin)), source);
+});
 
 test("Maomi UI 两种语言共用示例，切换语言保留章节和栏目", async () => {
   assert.equal(previewUrl("Button", "zh"), "/nsh__maomiui/Button.html");

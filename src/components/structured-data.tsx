@@ -61,6 +61,7 @@ interface ArticleSchemaInput {
   siteUrl: string;
   siteName: string;
   author?: string;
+  license?: string;
   dateModified?: string;
 }
 
@@ -74,12 +75,14 @@ export function buildArticleSchema({
   siteUrl,
   siteName,
   author,
+  license,
   dateModified,
 }: ArticleSchemaInput) {
   return {
     "@context": "https://schema.org",
     "@type": "TechArticle",
     headline: title,
+    license,
     description: description || undefined,
     url,
     inLanguage: "zh-CN",

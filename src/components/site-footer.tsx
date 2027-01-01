@@ -3,11 +3,12 @@ import type { SiteBeian, SiteLink } from "@/lib/site-config";
 
 interface SiteFooterProps {
   siteTitle: string;
+  hasDocumentLicense: boolean;
   footerLinks: SiteLink[];
   beian: SiteBeian;
 }
 
-export function SiteFooter({ siteTitle, footerLinks, beian }: SiteFooterProps) {
+export function SiteFooter({ siteTitle, hasDocumentLicense, footerLinks, beian }: SiteFooterProps) {
   const currentYear = new Date().getFullYear();
   const hasBeian = Boolean(beian.icp || beian.police);
 
@@ -16,7 +17,7 @@ export function SiteFooter({ siteTitle, footerLinks, beian }: SiteFooterProps) {
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col items-center gap-5 text-center">
           <p className="text-base text-[var(--text-muted)]">
-            © {currentYear} {siteTitle}. All rights reserved.
+            © {currentYear} {siteTitle}{!hasDocumentLicense && ". All rights reserved."}
           </p>
 
           {footerLinks.length > 0 && (

@@ -10,8 +10,11 @@ import {
   resolveLegacyDocsRedirect,
 } from "@/lib/docs-asset";
 import { getSiteUrl } from "@/lib/site-url";
+import { getSiteInfo } from "@/lib/site-config";
+import { formatAttribution } from "@/lib/document-attribution";
 import { canonicalPath } from "@/lib/doc-links";
 import { isHotlinkBlocked } from "@/lib/hotlink";
+import { checkDocsApiRateLimit, createRateLimitHeaders, extractClientIp } from "@/lib/server-protection";
 
 const VERSIONED_ASSET_CACHE_CONTROL = "public, max-age=31536000, s-maxage=31536000, immutable";
 const REVALIDATED_CACHE_CONTROL = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800";
@@ -21,6 +24,14 @@ export async function GET(
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   const { path: pathSegments } = await params;
+  if (/\.mdx?$/i.test(pathSegments.at(-1) ?? "")) {
+    const limit = checkDocsApiRateLimit(extractClientIp(request.headers));
+    if (!limit.allowed) {
+      return new NextResponse(null, {
+        status: 429, headers: { ...createRateLimitHeaders(limit), "Cache-Control": "no-store" },
+      });
+    }
+  }
 
   // zh 内容已迁入 docs/zh；旧布局的已知地址单跳到新地址，保持历史链接可用。
   const legacyTarget = await resolveLegacyDocsRedirect(pathSegments);
@@ -51,22 +62,31 @@ export async function GET(
   const { filePath, ext, size, mtimeMs } = asset;
   const contentType = getContentType(ext);
   const headers = buildBaseHeaders(ext);
-  const etag = createEtag(size, mtimeMs);
+  const markdown = ext === ".md" || ext === ".mdx";
+  let footer = "";
 
-  if (ext === ".md") {
-    const base = await getSiteUrl();
+  if (markdown) {
     // 语言树地址（/docs/<locale>/...）对应 /<locale>/... 页面；旧布局残余地址按 zh 处理。
     const locale = pathSegments[0] === "en" || pathSegments[0] === "zh" ? pathSegments[0] : "zh";
+    const [base, site] = await Promise.all([getSiteUrl(), getSiteInfo(locale)]);
+    const { author, documentLicense } = site.siteConfig;
     const rest = locale === "zh" && pathSegments[0] !== "zh" ? pathSegments : pathSegments.slice(1);
     const page = canonicalPath(`/${locale}/` + rest.map(encodeURIComponent).join("/"));
-    if (base) headers.set("Link", `<${base}${page}>; rel="canonical"`);
+    if (base && ext === ".md") headers.set("Link", `<${base}${page}>; rel="canonical"`);
+    if (documentLicense?.url) headers.append("Link", `<${documentLicense.url}>; rel="license"`);
+    if (documentLicense && ext === ".md") {
+      const notice = formatAttribution(locale, author || site.title, documentLicense, base + page);
+      footer = `\n\n---\n\n${notice}\n`;
+    }
   }
+  // 授权配置独立于文件更新时间，Markdown 必须按实际输出重新验证。
+  const etag = createEtag(size, mtimeMs, markdown ? footer + headers.get("Link") : "");
   headers.set("Content-Type", contentType);
-  headers.set("Cache-Control", getCacheControl(ext));
-  headers.set("Last-Modified", new Date(mtimeMs).toUTCString());
+  headers.set("Cache-Control", markdown ? "public, max-age=0, must-revalidate" : getCacheControl(ext));
+  if (!markdown) headers.set("Last-Modified", new Date(mtimeMs).toUTCString());
   headers.set("ETag", etag);
 
-  if (isConditionalRequestMatched(request, etag, mtimeMs)) {
+  if (isConditionalRequestMatched(request, etag, markdown ? undefined : mtimeMs)) {
     return new NextResponse(null, { status: 304, headers });
   }
 
@@ -81,6 +101,7 @@ export async function GET(
     return new NextResponse("Not Found", { status: 404 });
   }
 
+  if (footer) file = Buffer.concat([file, Buffer.from(footer)]);
   return new NextResponse(new Uint8Array(file), { headers });
 }
 
@@ -215,17 +236,18 @@ function buildBaseHeaders(ext: string) {
   return headers;
 }
 
-function createEtag(size: number, mtimeMs: number) {
+function createEtag(size: number, mtimeMs: number, extra = "") {
   return `W/\"${crypto
     .createHash("sha1")
     .update(`${size}:${Math.trunc(mtimeMs)}`)
+    .update(extra)
     .digest("hex")}\"`;
 }
 
 function isConditionalRequestMatched(
   request: NextRequest,
   etag: string,
-  mtimeMs: number,
+  mtimeMs?: number,
 ) {
   const ifNoneMatch = request.headers.get("if-none-match");
   if (ifNoneMatch) {
@@ -236,7 +258,7 @@ function isConditionalRequestMatched(
   }
 
   const ifModifiedSince = request.headers.get("if-modified-since");
-  if (!ifModifiedSince) {
+  if (!ifModifiedSince || mtimeMs === undefined) {
     return false;
   }
 
