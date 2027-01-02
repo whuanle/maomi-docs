@@ -7,7 +7,7 @@ export interface DocumentAttribution {
   copy: boolean;
 }
 
-export function attributionLabels(locale: string) {
+function attributionLabels(locale: string) {
   return locale === "en"
     ? { author: "Author: ", link: "Document link: ", license: "License: " }
     : { author: "作者：", link: "文档链接：", license: "授权协议：" };

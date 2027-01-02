@@ -11,7 +11,6 @@ import "./component-icons.css";
 import type { ReactNode } from "react";
 import type { SidebarNode } from "@/lib/docs";
 import type { DocLinks } from "@/lib/doc-links";
-import type { DocumentAttribution } from "@/lib/document-attribution";
 import { uiStrings } from "@/lib/i18n";
 
 interface DocItem {
@@ -20,7 +19,6 @@ interface DocItem {
   title: string;
   moduleTitle: string;
   links: DocLinks;
-  attribution: DocumentAttribution;
   contentRaw: string;
   frontmatter: {
     title?: string;
@@ -76,7 +74,7 @@ export function DocLayout({ currentPath, sidebarItems, doc, prev, next, articleS
           {updatedAt && <div className="mb-4 text-xs text-[var(--text-muted)]">{ui.updatedOn} {updatedAt}</div>}
           <article id={articleContainerId} className={catalog ? styles.reference : undefined}>
             <DocContent content={doc.contentRaw} directory={doc.directory} currentPath={currentPath}
-              links={doc.links} title={title} attribution={doc.attribution}
+              links={doc.links} title={title}
               afterTitle={catalog && (
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 [--text-muted:var(--text-secondary)]">
                   {articleStats}

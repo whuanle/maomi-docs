@@ -12,7 +12,6 @@ import rehypeKatex from "rehype-katex";
 import { resolveDocHref, type DocLinks } from "@/lib/doc-links";
 import { rehypeNormalizeRaw, rehypeSanitizeHtml } from "@/lib/rehype-sanitize-html";
 import { GENERIC_TITLE_PATTERN } from "@/lib/i18n";
-import { attributionLabels, type DocumentAttribution } from "@/lib/document-attribution";
 import { DocContentClient } from "./doc-content-client";
 import path from "path";
 import { stripFrontmatter } from "@/lib/markdown";
@@ -59,7 +58,6 @@ interface DocContentProps {
   links: DocLinks;
   title: string;
   afterTitle?: ReactNode;
-  attribution?: DocumentAttribution;
 }
 
 interface MarkdownNode {
@@ -196,12 +194,10 @@ function resolveDocAssetHref(href: string, docBaseDir: string): string | null {
   return path.posix.normalize(path.posix.join(docBaseDir, relativePath));
 }
 
-export function DocContent({ content, directory, currentPath, links, title, afterTitle, attribution }: DocContentProps) {
+export function DocContent({ content, directory, currentPath, links, title, afterTitle }: DocContentProps) {
   const language = currentPath.startsWith("/en/") ? "en" : "zh";
   const m = maomiStrings[language];
   const componentDocs = links.moduleRoot === `/${language}/nsh__maomiui`;
-  const labels = attributionLabels(language);
-  const license = attribution?.license;
 
   // 预处理 content
   let processedContent = content;
@@ -416,22 +412,14 @@ export function DocContent({ content, directory, currentPath, links, title, afte
   } as Components;
 
   return (
-    <>
-      <DocContentClient attribution={attribution} language={language}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkBreaks, remarkMath, remarkCodeTabs, remarkPreserveBlankLines]}
-          rehypePlugins={[rehypeNormalizeRaw, rehypeRaw, rehypeSanitizeHtml, rehypeSlug, [rehypeArticleHeadings, title], rehypeKatex]}
-          components={markdownComponents}
-        >
-          {processedContent}
-        </ReactMarkdown>
-      </DocContentClient>
-      {license && (
-        <footer className="mt-8 border-t border-[var(--border-default)] pt-4 text-sm text-[var(--text-secondary)]">
-          {labels.author}{attribution.author} · {labels.license}
-          {license.url ? <a href={license.url} rel="license" className="underline">{license.name}</a> : license.name}
-        </footer>
-      )}
-    </>
+    <DocContentClient>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkBreaks, remarkMath, remarkCodeTabs, remarkPreserveBlankLines]}
+        rehypePlugins={[rehypeNormalizeRaw, rehypeRaw, rehypeSanitizeHtml, rehypeSlug, [rehypeArticleHeadings, title], rehypeKatex]}
+        components={markdownComponents}
+      >
+        {processedContent}
+      </ReactMarkdown>
+    </DocContentClient>
   );
 }

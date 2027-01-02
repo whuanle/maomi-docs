@@ -83,17 +83,13 @@ export default async function DocumentPage({ params, searchParams }: Props) {
   if (doc.urlPath !== requestPath) return redirectTo(doc.urlPath, searchParams);
 
   const url = base + doc.urlPath;
-  const attribution = {
-    author: site.siteConfig.author || site.title, url,
-    license: site.siteConfig.documentLicense, copy: site.siteConfig.copyMarkdownAttribution,
-  };
   const links = { siteUrl: base, moduleRoot, published, aliases: site.siteConfig.docAliases ?? {} };
   const directory = documentDirectory(doc.filePath);
   const schema = base && doc.indexable && <StructuredData data={[
     buildArticleSchema({
       title: doc.searchTitle, description: doc.summary, url, siteUrl: base,
       siteName: site.title, author: site.siteConfig.author, dateModified: doc.frontmatter.updatedAt,
-      license: attribution.license?.url,
+      license: site.siteConfig.documentLicense?.url,
     }),
     { "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
@@ -116,7 +112,7 @@ export default async function DocumentPage({ params, searchParams }: Props) {
     <ComponentHome items={sidebarTree} moduleRoot={moduleRoot}
       articleStats={<ServerArticleStats docPath={doc.sourcePath} />}>
       <DocContent content={doc.contentRaw} directory={directory} currentPath={moduleRoot}
-        title={doc.title} links={links} attribution={attribution} />
+        title={doc.title} links={links} />
     </ComponentHome>
   );
   if (!slug) return renderPage(
@@ -126,7 +122,7 @@ export default async function DocumentPage({ params, searchParams }: Props) {
         <article className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
           <div className="mb-4 sm:mb-6"><ServerArticleStats docPath={doc.sourcePath} /></div>
           <DocContent content={doc.contentRaw} directory={directory} currentPath={moduleRoot}
-            title={doc.title} links={links} attribution={attribution} />
+            title={doc.title} links={links} />
         </article>
       </main>
     </div>
@@ -135,7 +131,6 @@ export default async function DocumentPage({ params, searchParams }: Props) {
   return renderPage(
     <DocLayout currentPath={doc.urlPath} sidebarItems={items}
       doc={{ locale, moduleId, title: doc.title, moduleTitle: doc.moduleTitle,
-        attribution,
         frontmatter: doc.frontmatter, contentRaw: doc.contentRaw, directory, links }}
       prev={prev} next={next}
       articleStats={<ServerArticleStats docPath={doc.sourcePath} variant={moduleId === "nsh__maomiui" ? undefined : "card"} />} />
